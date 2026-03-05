@@ -473,7 +473,7 @@ export default function BookingsPage() {
             </Button>
           </div>
           <Button variant="outline" size="sm" onClick={() => setExportDialogOpen(true)} data-testid="button-export-csv">
-            <Download className="w-4 h-4 mr-1" /> Export CSV
+            <Download className="w-4 h-4 mr-1" /> <span className="hidden md:inline">Export CSV</span><span className="md:hidden">Export</span>
           </Button>
         </div>
       </div>

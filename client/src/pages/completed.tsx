@@ -422,7 +422,7 @@ export default function CompletedPage() {
             </div>
           </MobileFilterPanel>
           <Button variant="outline" size="sm" onClick={() => setExportDialogOpen(true)} data-testid="button-mobile-export-csv">
-            <Download className="w-4 h-4 mr-1" /> Export CSV
+            <Download className="w-4 h-4 mr-1" /> Export
           </Button>
         </div>
       </div>

@@ -799,7 +799,7 @@ export default function MaintenanceLogPage() {
             </div>
           </MobileFilterPanel>
           <Button variant="outline" size="sm" onClick={() => setExportDialogOpen(true)} className="h-8 px-2 text-xs shrink-0" data-testid="button-mobile-export-csv">
-            <Download className="w-3.5 h-3.5 mr-0.5" /> Export CSV
+            <Download className="w-3.5 h-3.5 mr-0.5" /> Export
           </Button>
         </div>
       </div>
