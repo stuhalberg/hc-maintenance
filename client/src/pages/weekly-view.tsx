@@ -338,7 +338,7 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
             <h2 className="text-lg font-semibold leading-none tracking-tight">Mark Complete</h2>
             <div className="flex items-center gap-3">
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button onClick={() => completeMutation.mutate()} disabled={completeMutation.isPending || hasIncompleteOrderItems} data-testid="button-confirm-complete">
+              <Button onClick={() => completeMutation.mutate()} disabled={completeMutation.isPending || hasIncompleteOrderItems || !completedBy} data-testid="button-confirm-complete">
                 {completeMutation.isPending ? "Completing..." : "Complete"}
               </Button>
             </div>

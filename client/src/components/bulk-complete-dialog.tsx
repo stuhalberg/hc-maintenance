@@ -42,7 +42,7 @@ export function BulkCompleteDialog({
           <DialogHeader className="p-0"><DialogTitle>Mark {count} Item{count !== 1 ? "s" : ""} Complete</DialogTitle></DialogHeader>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button size="sm" onClick={() => onComplete(completedDate, completedBy)} disabled={isPending} data-testid="button-bulk-complete">
+            <Button size="sm" onClick={() => onComplete(completedDate, completedBy)} disabled={isPending || !completedBy} data-testid="button-bulk-complete">
               {isPending ? "Completing..." : `Complete ${count}`}
             </Button>
           </div>
