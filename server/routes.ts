@@ -28,6 +28,23 @@ function withTime(dateStr: string | undefined | null): string {
   return `${dateStr}T${timePart}`;
 }
 
+async function syncRecurringLastDone(cabinId: string, description: string, completedDate: string) {
+  try {
+    const recurringItems = await storage.getRecurringMaintenance();
+    const descNorm = description.trim().toLowerCase();
+    const matches = recurringItems.filter(
+      (ri) => ri.cabinId === cabinId && ri.description.trim().toLowerCase() === descNorm
+    );
+    for (const ri of matches) {
+      if (!ri.lastDone || completedDate > ri.lastDone) {
+        await storage.updateRecurringMaintenance(ri.id, { lastDone: completedDate });
+      }
+    }
+  } catch (err) {
+    console.error("Failed to sync recurring lastDone:", err);
+  }
+}
+
 function audit(userEmail: string, action: string) {
   storage.createAuditLog({ userEmail, action }).catch(() => {});
 }
@@ -367,6 +384,9 @@ export async function registerRoutes(
     if (!updated) return res.status(404).json({ message: "Not found" });
     audit(req.session?.userEmail || "unknown", `Marked maintenance log complete: ${updated.cabinName} - ${updated.description}, completedBy: ${updated.completedBy}, completedDate: ${updated.completedDate}`);
     logDataFromMaintenanceLogWithPhotos(updated).then(data => processEmailTrigger("task_completed", data, req.session?.userEmail || "unknown"));
+    if (updated.type === "Recurring" && updated.completedDate) {
+      await syncRecurringLastDone(updated.cabinId, updated.description, updated.completedDate);
+    }
     res.json(updated);
   });
 
@@ -412,6 +432,11 @@ export async function registerRoutes(
         completedBy: completedBy || req.session?.userEmail || null,
       });
       if (updated) results.push(updated);
+    }
+    for (const updated of results) {
+      if (updated.type === "Recurring" && updated.completedDate) {
+        await syncRecurringLastDone(updated.cabinId, updated.description, updated.completedDate);
+      }
     }
     audit(req.session?.userEmail || "unknown", `Bulk marked ${results.length} maintenance log(s) complete, completedBy: ${completedBy || req.session?.userEmail}`);
     res.json({ completed: results.length, skipped: skipped.length, results });
