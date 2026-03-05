@@ -2,7 +2,7 @@ import { storage } from "./storage";
 import { sendEmail } from "./email";
 import type { MaintenanceLog } from "@shared/schema";
 
-export type EmailTrigger = "task_escalated" | "task_assigned" | "task_completed" | "task_created";
+export type EmailTrigger = "task_escalated" | "task_assigned" | "task_completed" | "task_created" | "recurring_tasks_auto_created";
 
 export interface TriggerData {
   cabinId: string;
@@ -15,6 +15,8 @@ export interface TriggerData {
   type: string;
   comment: string;
   photoCount: number;
+  createdCount?: number;
+  taskList?: string;
 }
 
 const TEMPLATE_VARS: Record<string, (data: TriggerData, triggeredBy: string) => string> = {
@@ -30,6 +32,8 @@ const TEMPLATE_VARS: Record<string, (data: TriggerData, triggeredBy: string) => 
   "{{photoCount}}": (d) => String(d.photoCount || 0),
   "{{triggeredBy}}": (_d, by) => by,
   "{{triggeredAt}}": () => new Date().toLocaleString("en-US", { timeZone: "America/New_York" }),
+  "{{createdCount}}": (d) => String(d.createdCount || 0),
+  "{{taskList}}": (d) => d.taskList || "(none)",
 };
 
 function fillTemplate(template: string, data: TriggerData, triggeredBy: string): string {

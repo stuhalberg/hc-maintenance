@@ -1,9 +1,11 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
-import { registerRoutes } from "./routes";
+import { registerRoutes, runRecurringTaskCreation } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { seedDatabase } from "./seed";
+import { processEmailTrigger, type TriggerData } from "./email-notifications";
+import { storage } from "./storage";
 
 const app = express();
 const httpServer = createServer(app);
@@ -121,6 +123,69 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      startRecurringTaskScheduler();
     },
   );
 })();
+
+async function executeRecurringTaskRun() {
+  try {
+    const result = await runRecurringTaskCreation();
+    const timestamp = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+    await storage.setSetting("recurring_auto_run_last", timestamp);
+    log(`[SCHEDULER] Recurring task auto-check complete: ${result.createdCount} created, ${result.skippedAlreadyOpenCount} already open, ${result.skippedNotDueCount} not due`);
+
+    if (result.createdCount > 0) {
+      const taskList = result.created.map((t) => `• ${t.cabinName} — ${t.task}`).join("\n");
+      const triggerData: TriggerData = {
+        cabinId: "",
+        cabinName: "",
+        task: "",
+        notes: "",
+        priority: "",
+        status: "",
+        assignedTo: "",
+        type: "Recurring",
+        comment: "",
+        photoCount: 0,
+        createdCount: result.createdCount,
+        taskList,
+      };
+      await processEmailTrigger("recurring_tasks_auto_created", triggerData, "system (automated)");
+    }
+  } catch (err) {
+    console.error("[SCHEDULER] Recurring task auto-check failed:", err);
+  }
+}
+
+function startRecurringTaskScheduler() {
+  setTimeout(() => {
+    log("[SCHEDULER] Running initial recurring task check on startup...");
+    executeRecurringTaskRun();
+  }, 10000);
+
+  function getMsUntilMidnightET(): number {
+    const now = new Date();
+    const etString = now.toLocaleString("en-US", { timeZone: "America/New_York", hour12: false });
+    const [datePart, timePart] = etString.split(", ");
+    const [month, day, year] = datePart.split("/").map(Number);
+    const [hours, minutes, seconds] = timePart.split(":").map(Number);
+
+    const etNowMs = hours * 3600000 + minutes * 60000 + seconds * 1000;
+    const msInDay = 24 * 3600000;
+    return msInDay - etNowMs;
+  }
+
+  function scheduleNextMidnight() {
+    const msUntilMidnight = getMsUntilMidnightET();
+
+    log(`[SCHEDULER] Next recurring task check scheduled in ${Math.round(msUntilMidnight / 60000)} minutes (midnight ET)`);
+    setTimeout(() => {
+      log("[SCHEDULER] Running scheduled midnight recurring task check...");
+      executeRecurringTaskRun();
+      scheduleNextMidnight();
+    }, msUntilMidnight);
+  }
+
+  scheduleNextMidnight();
+}

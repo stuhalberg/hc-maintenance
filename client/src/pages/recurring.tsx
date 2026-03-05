@@ -427,6 +427,7 @@ export default function RecurringPage() {
   const { data: items, isLoading } = useQuery<RecurringMaintenance[]>({ queryKey: ["/api/recurring-maintenance"] });
   const { data: cabins } = useQuery<Cabin[]>({ queryKey: ["/api/cabins"] });
   const { data: recurringTasks = [] } = useQuery<RecurringTask[]>({ queryKey: ["/api/validation/recurring-tasks"] });
+  const { data: autoRunStatus } = useQuery<{ lastRun: string | null }>({ queryKey: ["/api/recurring-maintenance/auto-run-status"] });
 
   const cabinLookup = useMemo(() => {
     const map: Record<string, string> = {};
@@ -582,6 +583,11 @@ export default function RecurringPage() {
           <p className="text-xs text-muted-foreground mt-1">
             {filtered.length} recurring task{filtered.length !== 1 ? "s" : ""}
             {hasActiveFilters && ` (filtered from ${(items || []).length})`}
+            {autoRunStatus?.lastRun && (
+              <span className="ml-2 inline-flex items-center gap-1">
+                <Clock className="w-3 h-3" /> Auto-check last ran: {autoRunStatus.lastRun}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex gap-2">

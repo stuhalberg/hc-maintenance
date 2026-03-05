@@ -261,6 +261,21 @@ export async function seedDatabase() {
     await seedMaintenanceFromSpreadsheet();
   }
 
+  const allExistingRules = await storage.getEmailRules();
+  const hasRecurringAutoRule = allExistingRules.some((r) => r.trigger === "recurring_tasks_auto_created");
+  if (!hasRecurringAutoRule && allExistingRules.length > 0) {
+    console.log("Seeding recurring_tasks_auto_created email rule...");
+    await storage.createEmailRule({
+      name: "Recurring Tasks Auto-Created",
+      trigger: "recurring_tasks_auto_created",
+      enabled: false,
+      recipientType: "all_admins",
+      customRecipients: null,
+      subjectTemplate: "🔄 {{createdCount}} Recurring Task(s) Auto-Created",
+      bodyTemplate: "The automated daily check created {{createdCount}} recurring maintenance task(s).\n\n{{taskList}}\n\nTime: {{triggeredAt}}",
+    });
+  }
+
   const emailRuleCount = await storage.getEmailRuleCount();
   if (emailRuleCount === 0) {
     console.log("Seeding default email notification rules...");
@@ -300,7 +315,16 @@ export async function seedDatabase() {
       subjectTemplate: "🆕 New Task: {{task}} at {{cabinName}}",
       bodyTemplate: "A new maintenance task has been created.\n\nCabin: {{cabinName}} ({{cabinId}})\nTask: {{task}}\nPriority: {{priority}}\nAssigned To: {{assignedTo}}\nNotes: {{notes}}\nCreated By: {{triggeredBy}}\nTime: {{triggeredAt}}",
     });
-    console.log("Seeded 4 default email notification rules");
+    await storage.createEmailRule({
+      name: "Recurring Tasks Auto-Created",
+      trigger: "recurring_tasks_auto_created",
+      enabled: false,
+      recipientType: "all_admins",
+      customRecipients: null,
+      subjectTemplate: "🔄 {{createdCount}} Recurring Task(s) Auto-Created",
+      bodyTemplate: "The automated daily check created {{createdCount}} recurring maintenance task(s).\n\n{{taskList}}\n\nTime: {{triggeredAt}}",
+    });
+    console.log("Seeded 5 default email notification rules");
   }
 
   const peopleCount = await storage.getPeopleCount();

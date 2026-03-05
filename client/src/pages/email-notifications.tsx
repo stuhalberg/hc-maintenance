@@ -31,6 +31,7 @@ const TRIGGER_LABELS: Record<string, string> = {
   task_assigned: "Task Assigned",
   task_completed: "Task Completed",
   task_created: "Task Created",
+  recurring_tasks_auto_created: "Recurring Tasks Auto-Created",
 };
 
 const RECIPIENT_LABELS: Record<string, string> = {
@@ -44,6 +45,7 @@ const TEMPLATE_PLACEHOLDERS = [
   "{{cabinName}}", "{{cabinId}}", "{{task}}", "{{notes}}",
   "{{priority}}", "{{status}}", "{{assignedTo}}", "{{comment}}",
   "{{photoCount}}", "{{triggeredBy}}", "{{triggeredAt}}", "{{type}}",
+  "{{createdCount}}", "{{taskList}}",
 ];
 
 export default function EmailNotificationsPage() {

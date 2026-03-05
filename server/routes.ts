@@ -28,6 +28,82 @@ function withTime(dateStr: string | undefined | null): string {
   return `${dateStr}T${timePart}`;
 }
 
+export interface RecurringTaskResult {
+  totalActive: number;
+  createdCount: number;
+  skippedAlreadyOpenCount: number;
+  skippedNotDueCount: number;
+  created: { cabinId: string; cabinName: string; task: string }[];
+}
+
+export async function runRecurringTaskCreation(): Promise<RecurringTaskResult> {
+  const recurringItems = await storage.getRecurringMaintenance();
+  const activeItems = recurringItems.filter((ri) => ri.status === "Active");
+  const allLogs = await storage.getMaintenanceLogs();
+  const openLogs = allLogs.filter((l) => l.status !== "Complete");
+  const allCabins = await storage.getCabins();
+  const cabinLookup: Record<string, string> = {};
+  for (const c of allCabins) cabinLookup[c.unitId] = c.name;
+
+  const today = new Date();
+  const created: { cabinId: string; cabinName: string; task: string }[] = [];
+  const skippedAlreadyOpen: string[] = [];
+  const skippedNotDue: string[] = [];
+  const createdKeys = new Set<string>();
+
+  for (const ri of activeItems) {
+    let isDue = false;
+    if (!ri.lastDone) {
+      isDue = true;
+    } else {
+      const lastDone = new Date(ri.lastDone);
+      const nextDue = new Date(lastDone.getTime() + (ri.recurrDays || 365) * 86400000);
+      const daysUntilDue = Math.ceil((nextDue.getTime() - today.getTime()) / 86400000);
+      isDue = daysUntilDue <= 7;
+    }
+
+    if (!isDue) {
+      skippedNotDue.push(`${ri.cabinId}: ${ri.description}`);
+      continue;
+    }
+
+    const dedupKey = `${ri.cabinId}::${ri.description.trim().toLowerCase()}`;
+    const hasOpenLog = createdKeys.has(dedupKey) || openLogs.some(
+      (log) =>
+        log.cabinId === ri.cabinId &&
+        log.description.trim().toLowerCase() === ri.description.trim().toLowerCase()
+    );
+
+    if (hasOpenLog) {
+      skippedAlreadyOpen.push(`${ri.cabinId}: ${ri.description}`);
+      continue;
+    }
+
+    const cabinName = cabinLookup[ri.cabinId] || ri.cabinId;
+    await storage.createMaintenanceLog({
+      cabinId: ri.cabinId,
+      cabinName,
+      description: ri.description,
+      assignedTo: ri.assignedTo || null,
+      priority: ri.priority || "High",
+      status: "New",
+      type: "Recurring",
+      logDate: nowET(),
+    });
+
+    createdKeys.add(dedupKey);
+    created.push({ cabinId: ri.cabinId, cabinName, task: ri.description });
+  }
+
+  return {
+    totalActive: activeItems.length,
+    createdCount: created.length,
+    skippedAlreadyOpenCount: skippedAlreadyOpen.length,
+    skippedNotDueCount: skippedNotDue.length,
+    created,
+  };
+}
+
 async function syncRecurringLastDone(cabinId: string, description: string, completedDate: string) {
   try {
     const recurringItems = await storage.getRecurringMaintenance();
@@ -560,73 +636,19 @@ export async function registerRoutes(
 
   app.post("/api/recurring-maintenance/run-tasks", async (req, res) => {
     try {
-      const recurringItems = await storage.getRecurringMaintenance();
-      const activeItems = recurringItems.filter((ri) => ri.status === "Active");
-      const allLogs = await storage.getMaintenanceLogs();
-      const openLogs = allLogs.filter((l) => l.status !== "Complete");
-      const allCabins = await storage.getCabins();
-      const cabinLookup: Record<string, string> = {};
-      for (const c of allCabins) cabinLookup[c.unitId] = c.name;
-
-      const today = new Date();
-      const created: { cabinId: string; cabinName: string; task: string }[] = [];
-      const skippedAlreadyOpen: string[] = [];
-      const skippedNotDue: string[] = [];
-      const createdKeys = new Set<string>();
-
-      for (const ri of activeItems) {
-        let isDue = false;
-        if (!ri.lastDone) {
-          isDue = true;
-        } else {
-          const lastDone = new Date(ri.lastDone);
-          const nextDue = new Date(lastDone.getTime() + (ri.recurrDays || 365) * 86400000);
-          const daysUntilDue = Math.ceil((nextDue.getTime() - today.getTime()) / 86400000);
-          isDue = daysUntilDue <= 7;
-        }
-
-        if (!isDue) {
-          skippedNotDue.push(`${ri.cabinId}: ${ri.description}`);
-          continue;
-        }
-
-        const dedupKey = `${ri.cabinId}::${ri.description.trim().toLowerCase()}`;
-        const hasOpenLog = createdKeys.has(dedupKey) || openLogs.some(
-          (log) =>
-            log.cabinId === ri.cabinId &&
-            log.description.trim().toLowerCase() === ri.description.trim().toLowerCase()
-        );
-
-        if (hasOpenLog) {
-          skippedAlreadyOpen.push(`${ri.cabinId}: ${ri.description}`);
-          continue;
-        }
-
-        const cabinName = cabinLookup[ri.cabinId] || ri.cabinId;
-        await storage.createMaintenanceLog({
-          cabinId: ri.cabinId,
-          cabinName,
-          description: ri.description,
-          assignedTo: ri.assignedTo || null,
-          priority: ri.priority || "High",
-          status: "New",
-          type: "Recurring",
-          logDate: nowET(),
-        });
-
-        createdKeys.add(dedupKey);
-        created.push({ cabinId: ri.cabinId, cabinName, task: ri.description });
-      }
-
-      res.json({
-        totalActive: activeItems.length,
-        createdCount: created.length,
-        skippedAlreadyOpenCount: skippedAlreadyOpen.length,
-        skippedNotDueCount: skippedNotDue.length,
-        created,
-      });
+      const result = await runRecurringTaskCreation();
+      res.json(result);
     } catch (err: any) {
       res.status(500).json({ message: err.message || "Run tasks failed" });
+    }
+  });
+
+  app.get("/api/recurring-maintenance/auto-run-status", async (_req, res) => {
+    try {
+      const lastRun = await storage.getSetting("recurring_auto_run_last");
+      res.json({ lastRun: lastRun || null });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
     }
   });
 
