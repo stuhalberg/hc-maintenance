@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { and, eq, ne, lte, gte, sql as dsql } from "drizzle-orm";
-import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins } from "@shared/schema";
+import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins, maintenancePhotos } from "@shared/schema";
 import { processEmailTrigger, logDataFromMaintenanceLogWithPhotos } from "./email-notifications";
 import { testEmailConnection } from "./email";
 import multer from "multer";
@@ -294,6 +294,16 @@ export async function registerRoutes(
   app.get("/api/maintenance-logs", async (_req, res) => {
     const logs = await storage.getMaintenanceLogs();
     res.json(logs);
+  });
+
+  app.get("/api/maintenance-photos/counts", async (_req, res) => {
+    const rows = await db.select({
+      maintenanceLogId: maintenancePhotos.maintenanceLogId,
+      count: dsql<number>`count(*)::int`,
+    }).from(maintenancePhotos).groupBy(maintenancePhotos.maintenanceLogId);
+    const counts: Record<number, number> = {};
+    for (const r of rows) counts[r.maintenanceLogId] = r.count;
+    res.json(counts);
   });
 
   app.get("/api/maintenance-logs/:id", async (req, res) => {

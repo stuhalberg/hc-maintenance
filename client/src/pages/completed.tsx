@@ -196,6 +196,7 @@ export default function CompletedPage() {
   const { containerRef: pullRef, pullDistance, isRefreshing } = usePullToRefresh({ onRefresh: handlePullRefresh });
 
   const { data: logs, isLoading } = useQuery<MaintenanceLog[]>({ queryKey: ["/api/maintenance-logs"] });
+  const { data: photoCounts = {} } = useQuery<Record<number, number>>({ queryKey: ["/api/maintenance-photos/counts"] });
   const { data: cabins = [] } = useQuery<Cabin[]>({ queryKey: ["/api/cabins"] });
   const { data: people = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/people"] });
 
@@ -512,6 +513,7 @@ export default function CompletedPage() {
               <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                 {log.cabinName}
                 {log.completedDate && <span className="ml-1.5 opacity-70">· {displayDate(log.completedDate)}</span>}
+                {(photoCounts[log.id] || 0) > 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 opacity-70"><Camera className="w-2.5 h-2.5 inline" />{photoCounts[log.id]}</span>}
               </p>
               <div className="flex items-center gap-1 mt-1.5 flex-wrap">
                 <Badge variant="secondary" className={`text-[9px] px-1.5 py-0 leading-4 no-default-hover-elevate no-default-active-elevate ${PRIORITY_COLORS[log.priority || "Med"]}`}>{log.priority}</Badge>
