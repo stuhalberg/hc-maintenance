@@ -164,28 +164,30 @@ function startRecurringTaskScheduler() {
     executeRecurringTaskRun();
   }, 10000);
 
-  function getMsUntilMidnightET(): number {
+  function getMsUntilTargetET(targetHour: number): number {
     const now = new Date();
     const etString = now.toLocaleString("en-US", { timeZone: "America/New_York", hour12: false });
     const [datePart, timePart] = etString.split(", ");
-    const [month, day, year] = datePart.split("/").map(Number);
     const [hours, minutes, seconds] = timePart.split(":").map(Number);
 
     const etNowMs = hours * 3600000 + minutes * 60000 + seconds * 1000;
+    const targetMs = targetHour * 3600000;
     const msInDay = 24 * 3600000;
-    return msInDay - etNowMs;
+    let ms = targetMs - etNowMs;
+    if (ms <= 0) ms += msInDay;
+    return ms;
   }
 
-  function scheduleNextMidnight() {
-    const msUntilMidnight = getMsUntilMidnightET();
+  function scheduleNextRun() {
+    const msUntilRun = getMsUntilTargetET(6);
 
-    log(`[SCHEDULER] Next recurring task check scheduled in ${Math.round(msUntilMidnight / 60000)} minutes (midnight ET)`);
+    log(`[SCHEDULER] Next recurring task check scheduled in ${Math.round(msUntilRun / 60000)} minutes (6:00 AM ET)`);
     setTimeout(() => {
-      log("[SCHEDULER] Running scheduled midnight recurring task check...");
+      log("[SCHEDULER] Running scheduled 6:00 AM ET recurring task check...");
       executeRecurringTaskRun();
-      scheduleNextMidnight();
-    }, msUntilMidnight);
+      scheduleNextRun();
+    }, msUntilRun);
   }
 
-  scheduleNextMidnight();
+  scheduleNextRun();
 }
