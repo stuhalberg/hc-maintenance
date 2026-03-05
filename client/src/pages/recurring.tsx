@@ -233,7 +233,7 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
               <SelectTrigger data-testid="select-recurring-task"><SelectValue placeholder="Select task..." /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="custom">Custom (no template)</SelectItem>
-                {recurringTasks.map((t) => <SelectItem key={t.id} value={t.id.toString()}>{t.name} ({t.recurrDays}d)</SelectItem>)}
+                {[...recurringTasks].sort((a, b) => a.name.localeCompare(b.name)).map((t) => <SelectItem key={t.id} value={t.id.toString()}>{t.name} ({t.recurrDays}d)</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
