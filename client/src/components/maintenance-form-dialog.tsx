@@ -19,7 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Camera, ClipboardPaste, X, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useClipboardPaste } from "@/hooks/use-clipboard-paste";
-import type { Cabin, MaintenanceLog, ValidationItem, OrderItem } from "@shared/schema";
+import type { Cabin, MaintenanceLog, MaintenancePhoto, ValidationItem, OrderItem } from "@shared/schema";
 
 const formSchema = z.object({
   cabinId: z.string().optional(),
@@ -75,6 +75,21 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
   const [additionalTasks, setAdditionalTasks] = useState<string[]>([]);
 
   const { data: cabins } = useQuery<Cabin[]>({ queryKey: ["/api/cabins"] });
+  const { data: existingPhotos = [] } = useQuery<MaintenancePhoto[]>({
+    queryKey: ["/api/maintenance-logs", editItem?.id, "photos"],
+    enabled: !!editItem && open,
+  });
+
+  const deletePhotoMutation = useMutation({
+    mutationFn: (photoId: number) => apiRequest("DELETE", `/api/photos/${photoId}`),
+    onSuccess: () => {
+      if (editItem) {
+        queryClient.invalidateQueries({ queryKey: ["/api/maintenance-logs", editItem.id, "photos"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/maintenance-photos/counts"] });
+      }
+      toast({ title: "Photo deleted" });
+    },
+  });
   const { data: people = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/people"] });
   const { data: priorities = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/priorities"] });
   const { data: maintStatuses = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/maint-statuses"] });
@@ -519,6 +534,24 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
               <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1">
                 <ClipboardPaste className="w-3 h-3" /> You can also paste images from your clipboard (Ctrl+V / Cmd+V)
               </p>
+              {editItem && existingPhotos.length > 0 && (
+                <div className="flex gap-2 mt-2 flex-wrap">
+                  {existingPhotos.map((photo) => (
+                    <div key={photo.id} className="relative group" data-testid={`existing-photo-${photo.id}`}>
+                      <img src={photo.url} alt="" className="w-16 h-16 object-cover rounded border" />
+                      <button
+                        type="button"
+                        onClick={() => deletePhotoMutation.mutate(photo.id)}
+                        disabled={deletePhotoMutation.isPending}
+                        className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
+                        data-testid={`button-delete-photo-${photo.id}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {previews.length > 0 && (
                 <div className="flex gap-2 mt-2 flex-wrap">
                   {previews.map((url, i) => (
