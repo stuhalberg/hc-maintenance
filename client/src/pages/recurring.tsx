@@ -41,6 +41,7 @@ import { MobileFilterPanel } from "@/components/mobile-filter-panel";
 import { MobileCard } from "@/components/mobile-card";
 import { ExportDialog } from "@/components/export-dialog";
 import type { RecurringMaintenance, Cabin, ValidationItem, RecurringTask } from "@shared/schema";
+import { type RecurrencePattern, parseRecurrencePattern, getNextDueDate, describePattern, patternToJson, defaultPattern } from "@shared/recurrence";
 
 type SortKey = "cabinId" | "cabinName" | "description" | "assignedTo" | "priority" | "status" | "lastDone" | "recurrDays" | "nextDue";
 type SortDir = "asc" | "desc";
@@ -123,6 +124,156 @@ function TruncatedCell({ text }: { text: string }) {
   );
 }
 
+const DAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const MONTH_NAMES_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function RecurrencePatternBuilder({ pattern, onChange }: { pattern: RecurrencePattern; onChange: (p: RecurrencePattern) => void }) {
+  const [monthlyMode, setMonthlyMode] = useState<"dayOfMonth" | "weekday">(pattern.weekOfMonth ? "weekday" : "dayOfMonth");
+
+  const updateField = (fields: Partial<RecurrencePattern>) => {
+    onChange({ ...pattern, ...fields });
+  };
+
+  const handleTypeChange = (type: RecurrencePattern["type"]) => {
+    const base: RecurrencePattern = { type, interval: pattern.interval || 1 };
+    if (type === "weekly") base.dayOfWeek = pattern.dayOfWeek || "monday";
+    if (type === "monthly") base.dayOfMonth = pattern.dayOfMonth || 1;
+    if (type === "yearly") { base.monthOfYear = pattern.monthOfYear || 1; base.dayOfMonth = pattern.dayOfMonth || 1; }
+    onChange(base);
+  };
+
+  const handleMonthlyModeChange = (mode: "dayOfMonth" | "weekday") => {
+    setMonthlyMode(mode);
+    if (mode === "dayOfMonth") {
+      onChange({ type: "monthly", interval: pattern.interval, dayOfMonth: pattern.dayOfMonth || 1 });
+    } else {
+      onChange({ type: "monthly", interval: pattern.interval, weekOfMonth: pattern.weekOfMonth || 1, dayOfWeek: pattern.dayOfWeek || "monday" });
+    }
+  };
+
+  const typeLabel = pattern.type === "daily" ? "day(s)" : pattern.type === "weekly" ? "week(s)" : pattern.type === "monthly" ? "month(s)" : "year(s)";
+
+  return (
+    <div className="space-y-3 border rounded-md p-3 bg-muted/30" data-testid="recurrence-pattern-builder">
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label className="text-xs">Repeat</Label>
+          <Select value={pattern.type} onValueChange={(v) => handleTypeChange(v as RecurrencePattern["type"])}>
+            <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-type"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="daily">Daily</SelectItem>
+              <SelectItem value="weekly">Weekly</SelectItem>
+              <SelectItem value="monthly">Monthly</SelectItem>
+              <SelectItem value="yearly">Yearly</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs">Every</Label>
+          <div className="flex items-center gap-1.5">
+            <Input type="number" min={1} max={999} value={pattern.interval} onChange={(e) => updateField({ interval: Math.max(1, parseInt(e.target.value) || 1) })} className="h-8 text-xs w-16" data-testid="input-recurrence-interval" />
+            <span className="text-xs text-muted-foreground">{typeLabel}</span>
+          </div>
+        </div>
+      </div>
+
+      {pattern.type === "weekly" && (
+        <div>
+          <Label className="text-xs">On</Label>
+          <Select value={pattern.dayOfWeek || "monday"} onValueChange={(v) => updateField({ dayOfWeek: v })}>
+            <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-dayofweek"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {DAY_NAMES.map((d) => <SelectItem key={d} value={d}>{d.charAt(0).toUpperCase() + d.slice(1)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {pattern.type === "monthly" && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-1.5 cursor-pointer text-xs">
+              <input type="radio" checked={monthlyMode === "dayOfMonth"} onChange={() => handleMonthlyModeChange("dayOfMonth")} className="accent-primary" />
+              Day of month
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer text-xs">
+              <input type="radio" checked={monthlyMode === "weekday"} onChange={() => handleMonthlyModeChange("weekday")} className="accent-primary" />
+              Specific weekday
+            </label>
+          </div>
+          {monthlyMode === "dayOfMonth" ? (
+            <div>
+              <Label className="text-xs">Day</Label>
+              <Input type="number" min={1} max={31} value={pattern.dayOfMonth || 1} onChange={(e) => updateField({ dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)) })} className="h-8 text-xs w-20" data-testid="input-recurrence-dayofmonth" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs">Which</Label>
+                <Select value={String(pattern.weekOfMonth || 1)} onValueChange={(v) => updateField({ weekOfMonth: parseInt(v) })}>
+                  <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-weekofmonth"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1st</SelectItem>
+                    <SelectItem value="2">2nd</SelectItem>
+                    <SelectItem value="3">3rd</SelectItem>
+                    <SelectItem value="4">4th</SelectItem>
+                    <SelectItem value="5">Last</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Weekday</Label>
+                <Select value={pattern.dayOfWeek || "monday"} onValueChange={(v) => updateField({ dayOfWeek: v })}>
+                  <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-weekday"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {DAY_NAMES.map((d) => <SelectItem key={d} value={d}>{d.charAt(0).toUpperCase() + d.slice(1)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {pattern.type === "yearly" && (
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label className="text-xs">Month</Label>
+            <Select value={String(pattern.monthOfYear || 1)} onValueChange={(v) => updateField({ monthOfYear: parseInt(v) })}>
+              <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-month"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {MONTH_NAMES_SHORT.map((m, i) => <SelectItem key={i + 1} value={String(i + 1)}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Day</Label>
+            <Input type="number" min={1} max={31} value={pattern.dayOfMonth || 1} onChange={(e) => updateField({ dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)) })} className="h-8 text-xs w-20" data-testid="input-recurrence-day" />
+          </div>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground italic" data-testid="text-recurrence-description">{describePattern(pattern)}</p>
+    </div>
+  );
+}
+
+function getItemPattern(item: RecurringMaintenance): RecurrencePattern | null {
+  return parseRecurrencePattern(item.recurrencePattern, item.recurrDays);
+}
+
+function getItemNextDueDate(item: RecurringMaintenance): Date | null {
+  if (!item.lastDone) return null;
+  const pattern = getItemPattern(item);
+  if (!pattern) return null;
+  return getNextDueDate(pattern, new Date(item.lastDone));
+}
+
+function getItemDescription(item: RecurringMaintenance): string {
+  const pattern = getItemPattern(item);
+  return pattern ? describePattern(pattern) : item.recurrDays ? `Every ${item.recurrDays} days` : "Every 365 days";
+}
+
 function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolean; onClose: () => void; editItem: RecurringMaintenance | null; isAdmin: boolean }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -132,7 +283,7 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
   const [assignedTo, setAssignedTo] = useState("Josh");
   const [priority, setPriority] = useState("High");
   const [status, setStatus] = useState("Active");
-  const [recurrDays, setRecurrDays] = useState(365);
+  const [recurrPattern, setRecurrPattern] = useState<RecurrencePattern>(defaultPattern());
   const [lastDone, setLastDone] = useState("");
 
   const { data: cabins = [] } = useQuery<Cabin[]>({ queryKey: ["/api/cabins"] });
@@ -154,7 +305,8 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
       setAssignedTo(editItem.assignedTo || "Josh");
       setPriority(editItem.priority || "High");
       setStatus(editItem.status || "Active");
-      setRecurrDays(editItem.recurrDays || 365);
+      const parsed = parseRecurrencePattern(editItem.recurrencePattern, editItem.recurrDays);
+      setRecurrPattern(parsed || defaultPattern());
       setLastDone(editItem.lastDone || "");
     } else if (open) {
       setCabinId("");
@@ -163,7 +315,7 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
       setAssignedTo("Josh");
       setPriority("High");
       setStatus("Active");
-      setRecurrDays(365);
+      setRecurrPattern(defaultPattern());
       setLastDone("");
     }
   }, [open, editItem]);
@@ -171,7 +323,8 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
   useEffect(() => {
     if (selectedTask) {
       setDescription(selectedTask.name);
-      setRecurrDays(selectedTask.recurrDays ?? 365);
+      const parsed = parseRecurrencePattern(selectedTask.recurrencePattern, selectedTask.recurrDays);
+      setRecurrPattern(parsed || defaultPattern());
     }
   }, [selectedTask]);
 
@@ -184,7 +337,8 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
         assignedTo,
         priority,
         status,
-        recurrDays,
+        recurrencePattern: patternToJson(recurrPattern),
+        recurrDays: recurrPattern.type === "daily" ? recurrPattern.interval : null,
       };
       if (editItem && isAdmin) {
         data.lastDone = lastDone || null;
@@ -233,7 +387,10 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
               <SelectTrigger data-testid="select-recurring-task"><SelectValue placeholder="Select task..." /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="custom">Custom (no template)</SelectItem>
-                {[...recurringTasks].sort((a, b) => a.name.localeCompare(b.name)).map((t) => <SelectItem key={t.id} value={t.id.toString()}>{t.name} ({t.recurrDays}d)</SelectItem>)}
+                {[...recurringTasks].sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
+                  const tp = parseRecurrencePattern(t.recurrencePattern, t.recurrDays);
+                  return <SelectItem key={t.id} value={t.id.toString()}>{t.name} ({tp ? describePattern(tp) : `${t.recurrDays ?? 365}d`})</SelectItem>;
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -241,7 +398,7 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
             <div className="bg-muted/50 rounded-md p-3 space-y-1">
               <p className="text-xs text-muted-foreground font-medium">Task Details (read-only)</p>
               <p className="text-sm"><span className="font-medium">Notes:</span> {selectedTask.notes || "—"}</p>
-              <p className="text-sm"><span className="font-medium">Frequency:</span> {selectedTask.recurrDays ?? 365} days</p>
+              <p className="text-sm"><span className="font-medium">Schedule:</span> {(() => { const tp = parseRecurrencePattern(selectedTask.recurrencePattern, selectedTask.recurrDays); return tp ? describePattern(tp) : `${selectedTask.recurrDays ?? 365} days`; })()}</p>
             </div>
           )}
           <div>
@@ -264,18 +421,16 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>Status</Label>
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger data-testid="select-recurring-status"><SelectValue /></SelectTrigger>
-                <SelectContent>{recurringStatuses.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Frequency (Days)</Label>
-              <Input type="number" value={recurrDays} onChange={(e) => setRecurrDays(parseInt(e.target.value) || 365)} disabled={!!selectedTask || !!editItem} data-testid="input-recurring-days" />
-            </div>
+          <div>
+            <Label>Status</Label>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger data-testid="select-recurring-status"><SelectValue /></SelectTrigger>
+              <SelectContent>{recurringStatuses.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Schedule</Label>
+            <RecurrencePatternBuilder pattern={recurrPattern} onChange={setRecurrPattern} />
           </div>
           {isAdmin && editItem && (
             <div>
@@ -300,9 +455,8 @@ function RecurringDetailDialog({ item, open, onOpenChange, cabinLookup, getDaysU
   const isOverdue = daysUntilDue !== null && daysUntilDue < 0;
   const isDueSoon = daysUntilDue !== null && daysUntilDue >= 0 && daysUntilDue <= 14;
   const linkedTask = item.recurringTaskId ? recurringTasks.find((t) => t.id === item.recurringTaskId) : null;
-  const nextDueDate = item.lastDone && item.recurrDays
-    ? new Date(new Date(item.lastDone).getTime() + item.recurrDays * 86400000).toLocaleDateString()
-    : null;
+  const nextDueDateObj = getItemNextDueDate(item);
+  const nextDueDate = nextDueDateObj ? nextDueDateObj.toLocaleDateString() : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -337,8 +491,8 @@ function RecurringDetailDialog({ item, open, onOpenChange, cabinLookup, getDaysU
               <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${STATUS_COLORS[item.status || "Active"]}`} data-testid="badge-recurring-detail-status">{item.status || "Active"}</Badge>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium">Recurrence</p>
-              <p className="text-sm" data-testid="text-recurring-detail-frequency">{item.recurrDays || 365} days</p>
+              <p className="text-xs text-muted-foreground font-medium">Schedule</p>
+              <p className="text-sm" data-testid="text-recurring-detail-frequency">{getItemDescription(item)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">Last Done</p>
@@ -388,7 +542,7 @@ const RECURRING_COLUMNS: ColumnDef[] = [
   { key: "priority", label: "Priority" },
   { key: "status", label: "Status" },
   { key: "lastDone", label: "Last Done" },
-  { key: "recurrDays", label: "Frequency" },
+  { key: "recurrDays", label: "Schedule" },
   { key: "nextDue", label: "Next Due" },
 ];
 
@@ -472,9 +626,8 @@ export default function RecurringPage() {
   });
 
   const getDaysUntilDue = (item: RecurringMaintenance) => {
-    if (!item.lastDone || !item.recurrDays) return null;
-    const lastDone = new Date(item.lastDone);
-    const nextDue = new Date(lastDone.getTime() + item.recurrDays * 86400000);
+    const nextDue = getItemNextDueDate(item);
+    if (!nextDue) return null;
     return Math.ceil((nextDue.getTime() - Date.now()) / 86400000);
   };
 
@@ -488,7 +641,7 @@ export default function RecurringPage() {
   const priorityOptions = useMemo(() => Array.from(new Set((items || []).filter((i) => i.priority).map((i) => i.priority!))).sort(), [items]);
   const statusOptions = useMemo(() => Array.from(new Set((items || []).filter((i) => i.status).map((i) => i.status!))).sort(), [items]);
   const nextDueOptions = ["Past Due", "Next 7 Days", "More than 7 Days"];
-  const frequencyOptions = useMemo(() => Array.from(new Set((items || []).filter((i) => i.recurrDays).map((i) => String(i.recurrDays) + " days"))).sort((a, b) => parseInt(a) - parseInt(b)), [items]);
+  const frequencyOptions = useMemo(() => Array.from(new Set((items || []).map((i) => getItemDescription(i)))).sort(), [items]);
 
   const hasActiveFilters = selectedCabins.size > 0 || selectedAssigned.size > 0 || selectedPriorities.size > 0 || selectedStatuses.size > 0 || selectedNextDue.size > 0 || selectedFrequency.size > 0;
 
@@ -516,7 +669,7 @@ export default function RecurringPage() {
         return selectedNextDue.has("More than 7 Days");
       });
     }
-    if (selectedFrequency.size > 0) result = result.filter((item) => item.recurrDays && selectedFrequency.has(String(item.recurrDays) + " days"));
+    if (selectedFrequency.size > 0) result = result.filter((item) => selectedFrequency.has(getItemDescription(item)));
 
     if (sortKey) {
       const dir = sortDir === "asc" ? 1 : -1;
@@ -524,7 +677,7 @@ export default function RecurringPage() {
         let va: any, vb: any;
         if (sortKey === "cabinName") { va = cabinLookup[a.cabinId] || a.cabinId; vb = cabinLookup[b.cabinId] || b.cabinId; }
         else if (sortKey === "nextDue") { va = getDaysUntilDue(a) ?? 99999; vb = getDaysUntilDue(b) ?? 99999; return (va - vb) * dir; }
-        else if (sortKey === "recurrDays") { va = a.recurrDays ?? 0; vb = b.recurrDays ?? 0; return (va - vb) * dir; }
+        else if (sortKey === "recurrDays") { va = getItemDescription(a); vb = getItemDescription(b); }
         else { va = a[sortKey as keyof RecurringMaintenance] ?? ""; vb = b[sortKey as keyof RecurringMaintenance] ?? ""; }
         return String(va).localeCompare(String(vb), undefined, { sensitivity: "base" }) * dir;
       });
@@ -549,12 +702,13 @@ export default function RecurringPage() {
     { key: "priority", header: "Priority", getValue: (r: RecurringMaintenance) => r.priority || "" },
     { key: "status", header: "Status", getValue: (r: RecurringMaintenance) => r.status || "" },
     { key: "lastDone", header: "Last Done", getValue: (r: RecurringMaintenance) => displayDate(r.lastDone) || "" },
-    { key: "recurrDays", header: "Frequency (Days)", getValue: (r: RecurringMaintenance) => String(r.recurrDays || "") },
+    { key: "recurrDays", header: "Schedule", getValue: (r: RecurringMaintenance) => getItemDescription(r) },
     { key: "nextDue", header: "Next Due", getValue: (r: RecurringMaintenance) => {
-      const days = getDaysUntilDue(r);
-      if (days === null) return "";
-      if (days < 0) return `${Math.abs(days)}d overdue`;
-      return `${days}d`;
+      const nextDue = getItemNextDueDate(r);
+      if (!nextDue) return "";
+      const days = Math.ceil((nextDue.getTime() - Date.now()) / 86400000);
+      if (days < 0) return `${nextDue.toLocaleDateString()} (${Math.abs(days)}d overdue)`;
+      return `${nextDue.toLocaleDateString()} (${days}d)`;
     }},
   ];
 
@@ -627,7 +781,7 @@ export default function RecurringPage() {
             <MultiSelectFilter label="Priority" options={priorityOptions} selected={selectedPriorities} onChange={setSelectedPriorities} testId="recurring-priority" />
             <MultiSelectFilter label="Status" options={statusOptions} selected={selectedStatuses} onChange={setSelectedStatuses} testId="recurring-status" />
             <MultiSelectFilter label="Next Due" options={nextDueOptions} selected={selectedNextDue} onChange={setSelectedNextDue} testId="recurring-nextdue" />
-            <MultiSelectFilter label="Frequency" options={frequencyOptions} selected={selectedFrequency} onChange={setSelectedFrequency} testId="recurring-frequency" />
+            <MultiSelectFilter label="Schedule" options={frequencyOptions} selected={selectedFrequency} onChange={setSelectedFrequency} testId="recurring-frequency" />
             <div className="border-t pt-3 mt-1">
               <p className="text-sm font-medium mb-2">Sort By</p>
               <div className="flex items-center gap-1.5">
@@ -645,7 +799,7 @@ export default function RecurringPage() {
                     { value: "priority", label: "Priority" },
                     { value: "status", label: "Status" },
                     { value: "lastDone", label: "Last Done" },
-                    { value: "recurrDays", label: "Recurrence" },
+                    { value: "recurrDays", label: "Schedule" },
                     { value: "nextDue", label: "Next Due" },
                   ].map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -687,7 +841,7 @@ export default function RecurringPage() {
                   <MultiSelectFilter label="Priority" options={priorityOptions} selected={selectedPriorities} onChange={setSelectedPriorities} testId="recurring-priority" />
                   <MultiSelectFilter label="Status" options={statusOptions} selected={selectedStatuses} onChange={setSelectedStatuses} testId="recurring-status" />
                   <MultiSelectFilter label="Next Due" options={nextDueOptions} selected={selectedNextDue} onChange={setSelectedNextDue} testId="recurring-nextdue" />
-                  <MultiSelectFilter label="Frequency" options={frequencyOptions} selected={selectedFrequency} onChange={setSelectedFrequency} testId="recurring-frequency" />
+                  <MultiSelectFilter label="Schedule" options={frequencyOptions} selected={selectedFrequency} onChange={setSelectedFrequency} testId="recurring-frequency" />
                   {hasActiveFilters && (
                     <>
                       <div className="h-6 w-px bg-border mx-1" />
@@ -749,7 +903,7 @@ export default function RecurringPage() {
                   )}
                   <div className="flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    <span>Every {item.recurrDays || 365} days</span>
+                    <span>{getItemDescription(item)}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
@@ -799,7 +953,7 @@ export default function RecurringPage() {
                   {colVis.isVisible("priority") && <SortableHeader label="Priority" sortKey="priority" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="priority" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("priority") }} />}
                   {colVis.isVisible("status") && <SortableHeader label="Status" sortKey="status" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="status" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("status") }} />}
                   {colVis.isVisible("lastDone") && <SortableHeader label="Last Done" sortKey="lastDone" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="lastDone" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("lastDone") }} />}
-                  {colVis.isVisible("recurrDays") && <SortableHeader label="Frequency" sortKey="recurrDays" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="recurrDays" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("recurrDays") }} />}
+                  {colVis.isVisible("recurrDays") && <SortableHeader label="Schedule" sortKey="recurrDays" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="recurrDays" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("recurrDays") }} />}
                   {colVis.isVisible("nextDue") && <SortableHeader label="Next Due" sortKey="nextDue" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="nextDue" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("nextDue") }} />}
                 </TableRow>
               </TableHeader>
@@ -838,7 +992,7 @@ export default function RecurringPage() {
                       {colVis.isVisible("priority") && <TableCell className="py-1.5"><Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${PRIORITY_COLORS[item.priority || "High"]}`}>{item.priority}</Badge></TableCell>}
                       {colVis.isVisible("status") && <TableCell className="py-1.5"><Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${STATUS_COLORS[item.status || "Active"]}`}>{item.status}</Badge></TableCell>}
                       {colVis.isVisible("lastDone") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={displayDate(item.lastDone) || "Never"} /></TableCell>}
-                      {colVis.isVisible("recurrDays") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={item.recurrDays ? item.recurrDays + "d" : ""} /></TableCell>}
+                      {colVis.isVisible("recurrDays") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={getItemDescription(item)} /></TableCell>}
                       {colVis.isVisible("nextDue") && <TableCell className="py-1.5">
                         {daysUntilDue !== null ? (
                           <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${isOverdue ? "bg-red-100 text-red-800" : isDueSoon ? "bg-amber-100 text-amber-800" : "bg-green-100 text-green-800"}`}>

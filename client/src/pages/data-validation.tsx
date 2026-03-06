@@ -25,6 +25,13 @@ import {
   ListChecks, RefreshCw, Home, Loader2, ClipboardList,
 } from "lucide-react";
 import type { Cabin, ValidationItem, RecurringTask } from "@shared/schema";
+import {
+  RecurrencePattern,
+  describePattern,
+  parseRecurrencePattern,
+  patternToJson,
+  defaultPattern,
+} from "@shared/recurrence";
 
 type TabKey = "cabins" | "people" | "priorities" | "maintStatuses" | "recurringStatuses" | "recurringTasks";
 
@@ -391,26 +398,233 @@ function CabinsTable() {
   );
 }
 
+const DAY_OPTIONS = [
+  { value: "monday", label: "Monday" },
+  { value: "tuesday", label: "Tuesday" },
+  { value: "wednesday", label: "Wednesday" },
+  { value: "thursday", label: "Thursday" },
+  { value: "friday", label: "Friday" },
+  { value: "saturday", label: "Saturday" },
+  { value: "sunday", label: "Sunday" },
+];
+
+const MONTH_OPTIONS = [
+  { value: "1", label: "January" },
+  { value: "2", label: "February" },
+  { value: "3", label: "March" },
+  { value: "4", label: "April" },
+  { value: "5", label: "May" },
+  { value: "6", label: "June" },
+  { value: "7", label: "July" },
+  { value: "8", label: "August" },
+  { value: "9", label: "September" },
+  { value: "10", label: "October" },
+  { value: "11", label: "November" },
+  { value: "12", label: "December" },
+];
+
+const WEEK_OPTIONS = [
+  { value: "1", label: "1st" },
+  { value: "2", label: "2nd" },
+  { value: "3", label: "3rd" },
+  { value: "4", label: "4th" },
+  { value: "5", label: "Last" },
+];
+
+function RecurrencePatternBuilder({
+  pattern,
+  onChange,
+  testIdPrefix,
+}: {
+  pattern: RecurrencePattern;
+  onChange: (p: RecurrencePattern) => void;
+  testIdPrefix: string;
+}) {
+  const [monthlyMode, setMonthlyMode] = useState<"day" | "weekday">(
+    pattern.weekOfMonth && pattern.dayOfWeek ? "weekday" : "day"
+  );
+
+  const handleTypeChange = (type: RecurrencePattern["type"]) => {
+    const base: RecurrencePattern = { type, interval: pattern.interval || 1 };
+    if (type === "weekly") {
+      base.dayOfWeek = "monday";
+    } else if (type === "monthly") {
+      base.dayOfMonth = 1;
+    } else if (type === "yearly") {
+      base.monthOfYear = 1;
+      base.dayOfMonth = 1;
+    }
+    onChange(base);
+    if (type === "monthly") setMonthlyMode("day");
+  };
+
+  const handleMonthlyModeChange = (mode: "day" | "weekday") => {
+    setMonthlyMode(mode);
+    if (mode === "day") {
+      onChange({ type: "monthly", interval: pattern.interval, dayOfMonth: pattern.dayOfMonth || 1 });
+    } else {
+      onChange({ type: "monthly", interval: pattern.interval, weekOfMonth: 1, dayOfWeek: "monday" });
+    }
+  };
+
+  const intervalLabel = pattern.type === "daily" ? "days" : pattern.type === "weekly" ? "weeks" : pattern.type === "monthly" ? "months" : "years";
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Label className="text-xs text-muted-foreground shrink-0">Type</Label>
+        <Select value={pattern.type} onValueChange={(v) => handleTypeChange(v as RecurrencePattern["type"])}>
+          <SelectTrigger className="w-32" data-testid={`${testIdPrefix}-type`}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="daily">Daily</SelectItem>
+            <SelectItem value="weekly">Weekly</SelectItem>
+            <SelectItem value="monthly">Monthly</SelectItem>
+            <SelectItem value="yearly">Yearly</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Label className="text-xs text-muted-foreground shrink-0">Every</Label>
+        <Input
+          type="number"
+          min={1}
+          value={pattern.interval}
+          onChange={(e) => onChange({ ...pattern, interval: Math.max(1, parseInt(e.target.value) || 1) })}
+          className="w-20"
+          data-testid={`${testIdPrefix}-interval`}
+        />
+        <span className="text-xs text-muted-foreground">{intervalLabel}</span>
+      </div>
+
+      {pattern.type === "weekly" && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <Label className="text-xs text-muted-foreground shrink-0">On</Label>
+          <Select value={pattern.dayOfWeek || "monday"} onValueChange={(v) => onChange({ ...pattern, dayOfWeek: v })}>
+            <SelectTrigger className="w-36" data-testid={`${testIdPrefix}-day-of-week`}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {DAY_OPTIONS.map((d) => (
+                <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {pattern.type === "monthly" && (
+        <>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Label className="text-xs text-muted-foreground shrink-0">By</Label>
+            <Select value={monthlyMode} onValueChange={(v) => handleMonthlyModeChange(v as "day" | "weekday")}>
+              <SelectTrigger className="w-44" data-testid={`${testIdPrefix}-monthly-mode`}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="day">Day of month</SelectItem>
+                <SelectItem value="weekday">Weekday of month</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {monthlyMode === "day" ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <Label className="text-xs text-muted-foreground shrink-0">Day</Label>
+              <Input
+                type="number"
+                min={1}
+                max={31}
+                value={pattern.dayOfMonth || 1}
+                onChange={(e) => onChange({ ...pattern, dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)), weekOfMonth: undefined, dayOfWeek: undefined })}
+                className="w-20"
+                data-testid={`${testIdPrefix}-day-of-month`}
+              />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 flex-wrap">
+              <Select value={String(pattern.weekOfMonth || 1)} onValueChange={(v) => onChange({ ...pattern, weekOfMonth: parseInt(v), dayOfMonth: undefined })}>
+                <SelectTrigger className="w-24" data-testid={`${testIdPrefix}-week-of-month`}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {WEEK_OPTIONS.map((w) => (
+                    <SelectItem key={w.value} value={w.value}>{w.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={pattern.dayOfWeek || "monday"} onValueChange={(v) => onChange({ ...pattern, dayOfWeek: v, dayOfMonth: undefined })}>
+                <SelectTrigger className="w-36" data-testid={`${testIdPrefix}-weekday`}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {DAY_OPTIONS.map((d) => (
+                    <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </>
+      )}
+
+      {pattern.type === "yearly" && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <Label className="text-xs text-muted-foreground shrink-0">On</Label>
+          <Select value={String(pattern.monthOfYear || 1)} onValueChange={(v) => onChange({ ...pattern, monthOfYear: parseInt(v) })}>
+            <SelectTrigger className="w-36" data-testid={`${testIdPrefix}-month`}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {MONTH_OPTIONS.map((m) => (
+                <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input
+            type="number"
+            min={1}
+            max={31}
+            value={pattern.dayOfMonth || 1}
+            onChange={(e) => onChange({ ...pattern, dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)) })}
+            className="w-20"
+            data-testid={`${testIdPrefix}-day-of-month`}
+          />
+        </div>
+      )}
+
+      <div className="text-xs text-muted-foreground italic" data-testid={`${testIdPrefix}-description`}>
+        {describePattern(pattern)}
+      </div>
+    </div>
+  );
+}
+
+function getPatternFromTask(item: RecurringTask): RecurrencePattern {
+  return parseRecurrencePattern(item.recurrencePattern, item.recurrDays) || defaultPattern();
+}
+
 function RecurringTasksTable() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [editId, setEditId] = useState<number | null>(null);
-  const [editValues, setEditValues] = useState({ name: "", notes: "", recurrDays: 365 });
+  const [editValues, setEditValues] = useState<{ name: string; notes: string; pattern: RecurrencePattern }>({ name: "", notes: "", pattern: defaultPattern() });
   const [addOpen, setAddOpen] = useState(false);
-  const [addValues, setAddValues] = useState({ name: "", notes: "", recurrDays: 365 });
+  const [addValues, setAddValues] = useState<{ name: string; notes: string; pattern: RecurrencePattern }>({ name: "", notes: "", pattern: defaultPattern() });
 
   const { data: items = [], isLoading } = useQuery<RecurringTask[]>({ queryKey: ["/api/validation/recurring-tasks"] });
 
   const createMutation = useMutation({
-    mutationFn: (values: typeof addValues) => apiRequest("POST", "/api/validation/recurring-tasks", values),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/validation/recurring-tasks"] }); setAddOpen(false); setAddValues({ name: "", notes: "", recurrDays: 365 }); toast({ title: "Recurring task added" }); },
+    mutationFn: (values: { name: string; notes: string; pattern: RecurrencePattern }) =>
+      apiRequest("POST", "/api/validation/recurring-tasks", {
+        name: values.name,
+        notes: values.notes,
+        recurrencePattern: patternToJson(values.pattern),
+        recurrDays: values.pattern.type === "daily" ? values.pattern.interval : null,
+      }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/validation/recurring-tasks"] }); setAddOpen(false); setAddValues({ name: "", notes: "", pattern: defaultPattern() }); toast({ title: "Recurring task added" }); },
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, values }: { id: number; values: Partial<RecurringTask> }) => apiRequest("PATCH", `/api/validation/recurring-tasks/${id}`, values),
+    mutationFn: ({ id, values }: { id: number; values: { name: string; notes: string; pattern: RecurrencePattern } }) =>
+      apiRequest("PATCH", `/api/validation/recurring-tasks/${id}`, {
+        name: values.name,
+        notes: values.notes,
+        recurrencePattern: patternToJson(values.pattern),
+        recurrDays: values.pattern.type === "daily" ? values.pattern.interval : null,
+      }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/validation/recurring-tasks"] }); setEditId(null); toast({ title: "Recurring task updated" }); },
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
@@ -434,44 +648,51 @@ function RecurringTasksTable() {
 
       {isMobile ? (
         <div className="space-y-2">
-          {items.map((item) => (
-            <Card key={item.id} data-testid={`row-recurring-task-${item.id}`}>
-              <CardContent className="p-3">
-                {editId === item.id ? (
-                  <div className="space-y-2">
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Task Name</Label>
-                      <Input value={editValues.name} onChange={(e) => setEditValues((v) => ({ ...v, name: e.target.value }))} className="w-full text-sm" data-testid="input-edit-recurring-task-name" autoFocus />
+          {items.map((item) => {
+            const pat = getPatternFromTask(item);
+            return (
+              <Card key={item.id} data-testid={`row-recurring-task-${item.id}`}>
+                <CardContent className="p-3">
+                  {editId === item.id ? (
+                    <div className="space-y-2">
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Task Name</Label>
+                        <Input value={editValues.name} onChange={(e) => setEditValues((v) => ({ ...v, name: e.target.value }))} className="w-full text-sm" data-testid="input-edit-recurring-task-name" autoFocus />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Notes</Label>
+                        <Input value={editValues.notes} onChange={(e) => setEditValues((v) => ({ ...v, notes: e.target.value }))} className="w-full text-sm" data-testid="input-edit-recurring-task-notes" />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground">Schedule</Label>
+                        <RecurrencePatternBuilder
+                          pattern={editValues.pattern}
+                          onChange={(p) => setEditValues((v) => ({ ...v, pattern: p }))}
+                          testIdPrefix="edit-recurring-task-pattern"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 pt-1">
+                        <Button size="sm" onClick={() => updateMutation.mutate({ id: item.id, values: editValues })} disabled={updateMutation.isPending} data-testid="button-save-recurring-task">Save</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+                      </div>
                     </div>
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Notes</Label>
-                      <Input value={editValues.notes} onChange={(e) => setEditValues((v) => ({ ...v, notes: e.target.value }))} className="w-full text-sm" data-testid="input-edit-recurring-task-notes" />
+                  ) : (
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-sm font-medium">{item.name}</div>
+                        {item.notes && <div className="text-xs text-muted-foreground truncate">{item.notes}</div>}
+                        <div className="text-xs text-muted-foreground" data-testid={`text-frequency-${item.id}`}>{describePattern(pat)}</div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button size="icon" variant="ghost" onClick={() => { setEditId(item.id); setEditValues({ name: item.name, notes: item.notes || "", pattern: getPatternFromTask(item) }); }} data-testid={`button-edit-recurring-task-${item.id}`}><Pencil className="w-3.5 h-3.5" /></Button>
+                        <Button size="icon" variant="ghost" onClick={() => setDeleteId(item.id)} data-testid={`button-delete-recurring-task-${item.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>
+                      </div>
                     </div>
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Frequency (Days)</Label>
-                      <Input type="number" value={editValues.recurrDays} onChange={(e) => setEditValues((v) => ({ ...v, recurrDays: parseInt(e.target.value) || 365 }))} className="w-full text-sm" data-testid="input-edit-recurring-task-days" />
-                    </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      <Button size="sm" onClick={() => updateMutation.mutate({ id: item.id, values: editValues })} disabled={updateMutation.isPending} data-testid="button-save-recurring-task">Save</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="text-sm font-medium">{item.name}</div>
-                      {item.notes && <div className="text-xs text-muted-foreground truncate">{item.notes}</div>}
-                      <div className="text-xs text-muted-foreground">Every {item.recurrDays ?? 365} days</div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Button size="icon" variant="ghost" onClick={() => { setEditId(item.id); setEditValues({ name: item.name, notes: item.notes || "", recurrDays: item.recurrDays ?? 365 }); }} data-testid={`button-edit-recurring-task-${item.id}`}><Pencil className="w-3.5 h-3.5" /></Button>
-                      <Button size="icon" variant="ghost" onClick={() => setDeleteId(item.id)} data-testid={`button-delete-recurring-task-${item.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
           {items.length === 0 && <p className="text-center text-sm text-muted-foreground py-8">No recurring tasks yet. Click "Add New" to create one.</p>}
         </div>
       ) : (
@@ -480,43 +701,50 @@ function RecurringTasksTable() {
             <TableRow>
               <TableHead className="text-xs">Recurring Task</TableHead>
               <TableHead className="text-xs">Notes</TableHead>
-              <TableHead className="w-28 text-xs">Frequency (Days)</TableHead>
+              <TableHead className="w-48 text-xs">Frequency</TableHead>
               <TableHead className="w-28 text-right text-xs">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {items.map((item) => (
-              <TableRow key={item.id} data-testid={`row-recurring-task-${item.id}`}>
-                <TableCell className="text-xs py-1.5">
-                  {editId === item.id ? (
-                    <Input value={editValues.name} onChange={(e) => setEditValues((v) => ({ ...v, name: e.target.value }))} className="text-xs h-8" data-testid="input-edit-recurring-task-name" autoFocus />
-                  ) : <span>{item.name}</span>}
-                </TableCell>
-                <TableCell className="text-xs py-1.5">
-                  {editId === item.id ? (
-                    <Input value={editValues.notes} onChange={(e) => setEditValues((v) => ({ ...v, notes: e.target.value }))} className="text-xs h-8" data-testid="input-edit-recurring-task-notes" />
-                  ) : <span className="text-muted-foreground">{item.notes || "—"}</span>}
-                </TableCell>
-                <TableCell className="text-xs py-1.5">
-                  {editId === item.id ? (
-                    <Input type="number" value={editValues.recurrDays} onChange={(e) => setEditValues((v) => ({ ...v, recurrDays: parseInt(e.target.value) || 365 }))} className="w-24 text-xs h-8" data-testid="input-edit-recurring-task-days" />
-                  ) : <span>{item.recurrDays ?? 365}</span>}
-                </TableCell>
-                <TableCell className="text-right py-1.5">
-                  {editId === item.id ? (
-                    <div className="flex items-center justify-end gap-1">
-                      <Button size="sm" onClick={() => updateMutation.mutate({ id: item.id, values: editValues })} disabled={updateMutation.isPending} data-testid="button-save-recurring-task">Save</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-end gap-1">
-                      <Button size="icon" variant="ghost" onClick={() => { setEditId(item.id); setEditValues({ name: item.name, notes: item.notes || "", recurrDays: item.recurrDays ?? 365 }); }} data-testid={`button-edit-recurring-task-${item.id}`}><Pencil className="w-3.5 h-3.5" /></Button>
-                      <Button size="icon" variant="ghost" onClick={() => setDeleteId(item.id)} data-testid={`button-delete-recurring-task-${item.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>
-                    </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
+            {items.map((item) => {
+              const pat = getPatternFromTask(item);
+              return (
+                <TableRow key={item.id} data-testid={`row-recurring-task-${item.id}`}>
+                  <TableCell className="text-xs py-1.5">
+                    {editId === item.id ? (
+                      <Input value={editValues.name} onChange={(e) => setEditValues((v) => ({ ...v, name: e.target.value }))} className="text-xs h-8" data-testid="input-edit-recurring-task-name" autoFocus />
+                    ) : <span>{item.name}</span>}
+                  </TableCell>
+                  <TableCell className="text-xs py-1.5">
+                    {editId === item.id ? (
+                      <Input value={editValues.notes} onChange={(e) => setEditValues((v) => ({ ...v, notes: e.target.value }))} className="text-xs h-8" data-testid="input-edit-recurring-task-notes" />
+                    ) : <span className="text-muted-foreground">{item.notes || "—"}</span>}
+                  </TableCell>
+                  <TableCell className="text-xs py-1.5">
+                    {editId === item.id ? (
+                      <RecurrencePatternBuilder
+                        pattern={editValues.pattern}
+                        onChange={(p) => setEditValues((v) => ({ ...v, pattern: p }))}
+                        testIdPrefix="edit-recurring-task-pattern"
+                      />
+                    ) : <span data-testid={`text-frequency-${item.id}`}>{describePattern(pat)}</span>}
+                  </TableCell>
+                  <TableCell className="text-right py-1.5">
+                    {editId === item.id ? (
+                      <div className="flex items-center justify-end gap-1">
+                        <Button size="sm" onClick={() => updateMutation.mutate({ id: item.id, values: editValues })} disabled={updateMutation.isPending} data-testid="button-save-recurring-task">Save</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-end gap-1">
+                        <Button size="icon" variant="ghost" onClick={() => { setEditId(item.id); setEditValues({ name: item.name, notes: item.notes || "", pattern: getPatternFromTask(item) }); }} data-testid={`button-edit-recurring-task-${item.id}`}><Pencil className="w-3.5 h-3.5" /></Button>
+                        <Button size="icon" variant="ghost" onClick={() => setDeleteId(item.id)} data-testid={`button-delete-recurring-task-${item.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>
+                      </div>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
             {items.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-xs text-muted-foreground py-8">No recurring tasks yet. Click "Add New" to create one.</TableCell></TableRow>}
           </TableBody>
         </Table>
@@ -543,8 +771,12 @@ function RecurringTasksTable() {
               <Input placeholder="Optional notes" value={addValues.notes} onChange={(e) => setAddValues((v) => ({ ...v, notes: e.target.value }))} className="w-full" data-testid="input-add-recurring-task-notes" />
             </div>
             <div>
-              <Label>Frequency (Days)</Label>
-              <Input type="number" value={addValues.recurrDays} onChange={(e) => setAddValues((v) => ({ ...v, recurrDays: parseInt(e.target.value) || 365 }))} className="w-full" data-testid="input-add-recurring-task-days" />
+              <Label>Schedule</Label>
+              <RecurrencePatternBuilder
+                pattern={addValues.pattern}
+                onChange={(p) => setAddValues((v) => ({ ...v, pattern: p }))}
+                testIdPrefix="add-recurring-task-pattern"
+              />
             </div>
           </div>
         </DialogContent>

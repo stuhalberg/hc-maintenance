@@ -10,6 +10,7 @@ import multer from "multer";
 import * as XLSX from "xlsx";
 import bcrypt from "bcryptjs";
 import type { InsertBooking } from "@shared/schema";
+import { parseRecurrencePattern, getNextDueDate } from "@shared/recurrence";
 import "express-session";
 import fs from "fs";
 import path from "path";
@@ -57,7 +58,8 @@ export async function runRecurringTaskCreation(): Promise<RecurringTaskResult> {
       isDue = true;
     } else {
       const lastDone = new Date(ri.lastDone);
-      const nextDue = new Date(lastDone.getTime() + (ri.recurrDays || 365) * 86400000);
+      const pattern = parseRecurrencePattern(ri.recurrencePattern, ri.recurrDays);
+      const nextDue = pattern ? getNextDueDate(pattern, lastDone) : new Date(lastDone.getTime() + (ri.recurrDays || 365) * 86400000);
       const daysUntilDue = Math.ceil((nextDue.getTime() - today.getTime()) / 86400000);
       isDue = daysUntilDue <= 7;
     }

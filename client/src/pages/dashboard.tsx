@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import type { Cabin, MaintenanceLog, RecurringMaintenance, ValidationItem } from "@shared/schema";
+import { parseRecurrencePattern, getNextDueDate, describePattern } from "@shared/recurrence";
 import { PRIORITY_COLORS, STATUS_COLORS } from "@/lib/constants";
 import { MultiSelectFilter } from "@/components/multi-select-filter";
 import { DynamicDateFilter, EMPTY_DATE_FILTER, type DateFilterValue } from "@/components/dynamic-date-filter";
@@ -216,9 +217,11 @@ export default function Dashboard() {
 
   const overdueRecurring = useMemo(() => {
     return filteredRecurring.filter((r) => {
-      if (r.status !== "Active" || !r.lastDone || !r.recurrDays) return false;
+      if (r.status !== "Active" || !r.lastDone) return false;
+      const pattern = parseRecurrencePattern(r.recurrencePattern, r.recurrDays);
+      if (!pattern) return false;
       const lastDone = new Date(r.lastDone);
-      const nextDue = new Date(lastDone.getTime() + r.recurrDays * 86400000);
+      const nextDue = getNextDueDate(pattern, lastDone);
       return nextDue < new Date();
     });
   }, [filteredRecurring]);
@@ -265,21 +268,23 @@ export default function Dashboard() {
         cabinId: r.cabinId,
         task: r.description,
         status: r.status,
-        extra: [r.assignedTo && `Assigned: ${r.assignedTo}`, r.recurrDays && `Every ${r.recurrDays} days`].filter(Boolean).join(" · "),
+        extra: [r.assignedTo && `Assigned: ${r.assignedTo}`, (() => { const p = parseRecurrencePattern(r.recurrencePattern, r.recurrDays); return p ? describePattern(p) : null; })()].filter(Boolean).join(" · "),
       };
     }));
   };
   const showOverdueRecurring = () => {
     showDetail("Overdue Recurring Tasks", overdueRecurring.map((r) => {
       const cabin = cabins.find((c) => c.unitId === r.cabinId);
+      const pattern = parseRecurrencePattern(r.recurrencePattern, r.recurrDays);
       const lastDone = r.lastDone ? new Date(r.lastDone) : null;
-      const daysOverdue = lastDone && r.recurrDays ? Math.floor((Date.now() - lastDone.getTime() - r.recurrDays * 86400000) / 86400000) : 0;
+      const daysOverdue = lastDone && pattern ? Math.floor((Date.now() - getNextDueDate(pattern, lastDone).getTime()) / 86400000) : 0;
+      const patternDesc = pattern ? describePattern(pattern) : undefined;
       return {
         cabin: `${cabin?.name || "Cabin"} - ${r.cabinId}`,
         cabinId: r.cabinId,
         task: r.description,
         status: r.status,
-        extra: r.assignedTo ? `Assigned: ${r.assignedTo}` : undefined,
+        extra: [r.assignedTo && `Assigned: ${r.assignedTo}`, patternDesc].filter(Boolean).join(" · "),
         badge: { text: `${daysOverdue}d overdue`, className: "bg-red-100 text-red-800" },
       };
     }));

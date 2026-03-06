@@ -59,6 +59,7 @@ export const validationRecurringTasks = pgTable("validation_recurring_tasks", {
   name: text("name").notNull(),
   notes: text("notes"),
   recurrDays: integer("recurr_days").default(365),
+  recurrencePattern: text("recurrence_pattern"),
 });
 
 export const recurringMaintenance = pgTable("recurring_maintenance", {
@@ -71,6 +72,7 @@ export const recurringMaintenance = pgTable("recurring_maintenance", {
   status: text("status").default("Active"),
   lastDone: text("last_done"),
   recurrDays: integer("recurr_days").default(365),
+  recurrencePattern: text("recurrence_pattern"),
 });
 
 export const validationPeople = pgTable("validation_people", {

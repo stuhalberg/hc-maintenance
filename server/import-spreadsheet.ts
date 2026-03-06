@@ -90,6 +90,9 @@ async function importAll() {
     status: r["Status"] || "Active",
     lastDone: excelDateToString(r["Last Done"]),
     recurrDays: r["Recurr Days"] != null ? Number(r["Recurr Days"]) || null : null,
+    recurrencePattern: r["Recurr Days"] != null && Number(r["Recurr Days"]) > 0
+      ? JSON.stringify({ type: "daily", interval: Number(r["Recurr Days"]) })
+      : null,
   })).filter((r: any) => r.description && r.description.trim());
 
   // Clear existing data and insert all
