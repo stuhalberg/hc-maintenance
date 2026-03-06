@@ -1050,7 +1050,7 @@ export default function WeeklyViewPage() {
                           {(() => { let mCabinBand = 0; let mPrevCabin = ""; const mItems = mobileSearchFilteredDays.find((d) => d.date === day.date)?.items || day.items; return mItems.map((item, idx) => {
                                 if (idx > 0 && item.cabinId !== mPrevCabin) mCabinBand++;
                                 mPrevCabin = item.cabinId;
-                                const mBandBg = mCabinBand % 2 === 1 ? "bg-muted/30" : "bg-background";
+                                const mBandBg = mCabinBand % 2 === 1 ? "bg-muted/60" : "bg-background";
                                 return (
                             <div
                               key={`${item.logId}-${idx}`}
@@ -1204,7 +1204,7 @@ export default function WeeklyViewPage() {
                               {(() => { let cabinBand = 0; let prevCabin = ""; return day.items.map((item, idx) => {
                                 if (idx > 0 && item.cabinId !== prevCabin) cabinBand++;
                                 prevCabin = item.cabinId;
-                                const bandBg = cabinBand % 2 === 1 ? "bg-muted/30" : "";
+                                const bandBg = cabinBand % 2 === 1 ? "bg-muted/60" : "";
                                 return (
                                 <tr
                                   key={`${item.logId}-${idx}`}

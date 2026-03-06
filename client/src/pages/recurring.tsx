@@ -430,7 +430,8 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
           </div>
           <div>
             <Label>Schedule</Label>
-            <RecurrencePatternBuilder pattern={recurrPattern} onChange={setRecurrPattern} />
+            <p className="text-sm text-muted-foreground border rounded-md px-3 py-2 bg-muted/30" data-testid="text-recurring-schedule-readonly">{describePattern(recurrPattern)}</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Schedule is managed from the recurring task template in Data Validation.</p>
           </div>
           {isAdmin && editItem && (
             <div>
