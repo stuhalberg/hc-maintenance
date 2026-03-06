@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -18,11 +18,14 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Popover, PopoverContent, PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Database, Plus, Pencil, Trash2, Users, AlertTriangle,
-  ListChecks, RefreshCw, Home, Loader2, ClipboardList,
+  ListChecks, RefreshCw, Home, Loader2, ClipboardList, Calendar,
 } from "lucide-react";
 import type { Cabin, ValidationItem, RecurringTask } from "@shared/schema";
 import {
@@ -593,6 +596,63 @@ function getPatternFromTask(item: RecurringTask): RecurrencePattern {
   return parseRecurrencePattern(item.recurrencePattern, item.recurrDays) || defaultPattern();
 }
 
+function SchedulePopover({ item, onSaved }: { item: RecurringTask; onSaved: () => void }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [pattern, setPattern] = useState<RecurrencePattern>(defaultPattern());
+
+  useEffect(() => {
+    if (open) {
+      setPattern(getPatternFromTask(item));
+    }
+  }, [open, item]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("PATCH", `/api/validation/recurring-tasks/${item.id}`, {
+        name: item.name,
+        notes: item.notes,
+        recurrencePattern: patternToJson(pattern),
+        recurrDays: pattern.type === "daily" ? pattern.interval : null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/validation/recurring-tasks"] });
+      toast({ title: "Schedule updated" });
+      setOpen(false);
+      onSaved();
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="icon" variant="ghost" data-testid={`button-schedule-recurring-task-${item.id}`} title="Edit Schedule">
+          <Calendar className="w-3.5 h-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 p-4" align="end" data-testid={`schedule-popover-${item.id}`}>
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">Edit Schedule</h4>
+          <RecurrencePatternBuilder
+            pattern={pattern}
+            onChange={setPattern}
+            testIdPrefix={`schedule-popover-${item.id}`}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} data-testid={`button-save-schedule-${item.id}`}>
+              {saveMutation.isPending ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function RecurringTasksTable() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -663,14 +723,6 @@ function RecurringTasksTable() {
                         <Label className="text-xs text-muted-foreground">Notes</Label>
                         <Input value={editValues.notes} onChange={(e) => setEditValues((v) => ({ ...v, notes: e.target.value }))} className="w-full text-sm" data-testid="input-edit-recurring-task-notes" />
                       </div>
-                      <div>
-                        <Label className="text-xs text-muted-foreground">Schedule</Label>
-                        <RecurrencePatternBuilder
-                          pattern={editValues.pattern}
-                          onChange={(p) => setEditValues((v) => ({ ...v, pattern: p }))}
-                          testIdPrefix="edit-recurring-task-pattern"
-                        />
-                      </div>
                       <div className="flex items-center gap-2 pt-1">
                         <Button size="sm" onClick={() => updateMutation.mutate({ id: item.id, values: editValues })} disabled={updateMutation.isPending} data-testid="button-save-recurring-task">Save</Button>
                         <Button size="sm" variant="ghost" onClick={() => setEditId(null)}>Cancel</Button>
@@ -684,6 +736,7 @@ function RecurringTasksTable() {
                         <div className="text-xs text-muted-foreground" data-testid={`text-frequency-${item.id}`}>{describePattern(pat)}</div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
+                        <SchedulePopover item={item} onSaved={() => setEditId(null)} />
                         <Button size="icon" variant="ghost" onClick={() => { setEditId(item.id); setEditValues({ name: item.name, notes: item.notes || "", pattern: getPatternFromTask(item) }); }} data-testid={`button-edit-recurring-task-${item.id}`}><Pencil className="w-3.5 h-3.5" /></Button>
                         <Button size="icon" variant="ghost" onClick={() => setDeleteId(item.id)} data-testid={`button-delete-recurring-task-${item.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>
                       </div>
@@ -721,13 +774,7 @@ function RecurringTasksTable() {
                     ) : <span className="text-muted-foreground">{item.notes || "—"}</span>}
                   </TableCell>
                   <TableCell className="text-xs py-1.5">
-                    {editId === item.id ? (
-                      <RecurrencePatternBuilder
-                        pattern={editValues.pattern}
-                        onChange={(p) => setEditValues((v) => ({ ...v, pattern: p }))}
-                        testIdPrefix="edit-recurring-task-pattern"
-                      />
-                    ) : <span data-testid={`text-frequency-${item.id}`}>{describePattern(pat)}</span>}
+                    <span data-testid={`text-frequency-${item.id}`}>{describePattern(pat)}</span>
                   </TableCell>
                   <TableCell className="text-right py-1.5">
                     {editId === item.id ? (
@@ -737,6 +784,7 @@ function RecurringTasksTable() {
                       </div>
                     ) : (
                       <div className="flex items-center justify-end gap-1">
+                        <SchedulePopover item={item} onSaved={() => setEditId(null)} />
                         <Button size="icon" variant="ghost" onClick={() => { setEditId(item.id); setEditValues({ name: item.name, notes: item.notes || "", pattern: getPatternFromTask(item) }); }} data-testid={`button-edit-recurring-task-${item.id}`}><Pencil className="w-3.5 h-3.5" /></Button>
                         <Button size="icon" variant="ghost" onClick={() => setDeleteId(item.id)} data-testid={`button-delete-recurring-task-${item.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>
                       </div>
