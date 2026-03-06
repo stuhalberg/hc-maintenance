@@ -265,9 +265,50 @@ export async function registerRoutes(
     res.status(401).json({ message: "Not authenticated" });
   });
 
+  // === PUBLIC ROUTES (no auth required) ===
+  app.get("/api/public/cabins/:slug", async (req, res) => {
+    try {
+      const slug = req.params.slug.toLowerCase();
+      const allCabins = await storage.getCabins();
+      const cabin = allCabins.find((c) => c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") === slug);
+      if (!cabin) return res.status(404).json({ message: "Cabin not found" });
+      res.json({ unitId: cabin.unitId, name: cabin.name });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/public/feedback", async (req, res) => {
+    try {
+      const { cabinId, cleanliness, suppliesQuality, physicalCondition, furnishingsCondition, comments } = req.body;
+      if (!cabinId) return res.status(400).json({ message: "Cabin ID is required" });
+      const cabin = await storage.getCabinByUnitId(cabinId);
+      if (!cabin) return res.status(404).json({ message: "Cabin not found" });
+      const ratings = [cleanliness, suppliesQuality, physicalCondition, furnishingsCondition];
+      for (const r of ratings) {
+        if (typeof r !== "number" || r < 0 || r > 5 || !Number.isInteger(r)) {
+          return res.status(400).json({ message: "All ratings must be integers between 0 and 5" });
+        }
+      }
+      const feedback = await storage.createGuestFeedback({
+        cabinId: cabin.unitId,
+        cabinName: cabin.name,
+        cleanliness,
+        suppliesQuality,
+        physicalCondition,
+        furnishingsCondition,
+        comments: typeof comments === "string" ? comments.trim() || null : null,
+        submittedAt: nowET(),
+      });
+      res.json(feedback);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   // All routes below require authentication
   app.use("/api", (req, res, next) => {
-    if (req.path.startsWith("/auth/")) return next();
+    if (req.path.startsWith("/auth/") || req.path.startsWith("/public/")) return next();
     requireAuth(req, res, next);
   });
 

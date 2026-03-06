@@ -193,6 +193,22 @@ export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type EmailNotificationRule = typeof emailNotificationRules.$inferSelect;
 export type InsertEmailNotificationRule = z.infer<typeof insertEmailNotificationRuleSchema>;
 
+export const guestFeedback = pgTable("guest_feedback", {
+  id: serial("id").primaryKey(),
+  cabinId: text("cabin_id").notNull(),
+  cabinName: text("cabin_name").notNull(),
+  cleanliness: integer("cleanliness").notNull(),
+  suppliesQuality: integer("supplies_quality").notNull(),
+  physicalCondition: integer("physical_condition").notNull(),
+  furnishingsCondition: integer("furnishings_condition").notNull(),
+  comments: text("comments"),
+  submittedAt: text("submitted_at").notNull(),
+});
+
+export const insertGuestFeedbackSchema = createInsertSchema(guestFeedback).omit({ id: true });
+export type GuestFeedback = typeof guestFeedback.$inferSelect;
+export type InsertGuestFeedback = z.infer<typeof insertGuestFeedbackSchema>;
+
 export const insertCabinInfoSchema = createInsertSchema(cabinInfo).omit({ id: true });
 export type CabinInfo = typeof cabinInfo.$inferSelect;
 export type InsertCabinInfo = z.infer<typeof insertCabinInfoSchema>;

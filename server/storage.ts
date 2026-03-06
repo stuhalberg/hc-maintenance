@@ -15,6 +15,7 @@ import {
   type AppUser, type InsertAppUser,
   type AuditLog, type InsertAuditLog,
   type EmailNotificationRule, type InsertEmailNotificationRule,
+  guestFeedback, type GuestFeedback, type InsertGuestFeedback,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -110,6 +111,10 @@ export interface IStorage {
   updateEmailRule(id: number, rule: Partial<InsertEmailNotificationRule>): Promise<EmailNotificationRule | undefined>;
   deleteEmailRule(id: number): Promise<void>;
   getEmailRuleCount(): Promise<number>;
+
+  createGuestFeedback(feedback: InsertGuestFeedback): Promise<GuestFeedback>;
+  getGuestFeedback(): Promise<GuestFeedback[]>;
+  getGuestFeedbackByCabin(cabinId: string): Promise<GuestFeedback[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -611,6 +616,21 @@ export class DatabaseStorage implements IStorage {
   async getEmailRuleCount(): Promise<number> {
     const result = await db.select().from(emailNotificationRules);
     return result.length;
+  }
+
+  async createGuestFeedback(feedback: InsertGuestFeedback): Promise<GuestFeedback> {
+    const [created] = await db.insert(guestFeedback).values(feedback).returning();
+    return created;
+  }
+
+  async getGuestFeedback(): Promise<GuestFeedback[]> {
+    return db.select().from(guestFeedback).orderBy(desc(guestFeedback.id));
+  }
+
+  async getGuestFeedbackByCabin(cabinId: string): Promise<GuestFeedback[]> {
+    return db.select().from(guestFeedback)
+      .where(eq(guestFeedback.cabinId, cabinId))
+      .orderBy(desc(guestFeedback.id));
   }
 }
 

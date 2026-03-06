@@ -25,6 +25,7 @@ import BookingCalendarPage from "@/pages/booking-calendar";
 import CabinInfoPage from "@/pages/cabin-info";
 import LoginPage from "@/pages/login";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import GuestFeedbackPage from "@/pages/guest-feedback";
 
 const pageTitles: Record<string, string> = {
   "/": "Maintenance Log",
@@ -136,10 +137,14 @@ function MainContent({ userRole }: { userRole: string }) {
 }
 
 function App() {
+  const [location] = useLocation();
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [userRole, setUserRole] = useState<string>("");
 
+  const isFeedbackPage = location.startsWith("/feedback/");
+
   useEffect(() => {
+    if (isFeedbackPage) return;
     fetch("/api/auth/me", { credentials: "include" })
       .then(async (res) => {
         if (res.ok) {
@@ -151,7 +156,7 @@ function App() {
         }
       })
       .catch(() => setAuthenticated(false));
-  }, []);
+  }, [isFeedbackPage]);
 
   const handleLogin = async () => {
     const res = await fetch("/api/auth/me", { credentials: "include" });
@@ -161,6 +166,16 @@ function App() {
     }
     setAuthenticated(true);
   };
+
+  if (isFeedbackPage) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <Switch>
+          <Route path="/feedback/:slug" component={GuestFeedbackPage} />
+        </Switch>
+      </QueryClientProvider>
+    );
+  }
 
   if (authenticated === null) {
     return (
