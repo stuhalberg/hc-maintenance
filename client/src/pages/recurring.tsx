@@ -258,6 +258,57 @@ function RecurrencePatternBuilder({ pattern, onChange }: { pattern: RecurrencePa
   );
 }
 
+function SchedulePopover({ item }: { item: RecurringMaintenance }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [pattern, setPattern] = useState<RecurrencePattern>(defaultPattern());
+
+  useEffect(() => {
+    if (open) {
+      const parsed = parseRecurrencePattern(item.recurrencePattern, item.recurrDays);
+      setPattern(parsed || defaultPattern());
+    }
+  }, [open, item]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("PATCH", `/api/recurring-maintenance/${item.id}`, {
+        recurrencePattern: patternToJson(pattern),
+        recurrDays: pattern.type === "daily" ? pattern.interval : null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-maintenance"] });
+      toast({ title: "Schedule updated" });
+      setOpen(false);
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-6 w-6 mobile-touch-target" data-testid={`button-schedule-recurring-${item.id}`} title="Edit Schedule">
+          <Calendar className="w-3.5 h-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 p-4" align="start" data-testid={`schedule-popover-${item.id}`}>
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">Edit Schedule</h4>
+          <RecurrencePatternBuilder pattern={pattern} onChange={setPattern} />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} data-testid={`button-save-schedule-${item.id}`}>
+              {saveMutation.isPending ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function getItemPattern(item: RecurringMaintenance): RecurrencePattern | null {
   return parseRecurrencePattern(item.recurrencePattern, item.recurrDays);
 }
@@ -428,10 +479,18 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
               <SelectContent>{recurringStatuses.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div>
-            <Label>Schedule</Label>
-            <RecurrencePatternBuilder pattern={recurrPattern} onChange={setRecurrPattern} />
-          </div>
+          {editItem ? (
+            <div>
+              <Label>Schedule</Label>
+              <p className="text-sm text-muted-foreground border rounded-md px-3 py-2 bg-muted/30">{describePattern(recurrPattern)}</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Use the calendar icon button on the table row to edit the schedule.</p>
+            </div>
+          ) : (
+            <div>
+              <Label>Schedule</Label>
+              <RecurrencePatternBuilder pattern={recurrPattern} onChange={setRecurrPattern} />
+            </div>
+          )}
           {isAdmin && editItem && (
             <div>
               <Label>Last Done</Label>
@@ -918,14 +977,16 @@ export default function RecurringPage() {
                 </>
               }
               actions={
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" data-testid={`button-actions-recurring-mobile-${item.id}`}>
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setTimeout(() => { setEditItem(item); setDialogOpen(true); }, 0)} data-testid={`menu-edit-recurring-mobile-${item.id}`}>
+                <div className="flex items-center gap-0.5">
+                  <SchedulePopover item={item} />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" data-testid={`button-actions-recurring-mobile-${item.id}`}>
+                        <MoreHorizontal className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setTimeout(() => { setEditItem(item); setDialogOpen(true); }, 0)} data-testid={`menu-edit-recurring-mobile-${item.id}`}>
                       <Pencil className="w-3.5 h-3.5 mr-2" /> Edit
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setTimeout(() => setDeleteId(item.id), 0)} className="text-destructive" data-testid={`menu-delete-recurring-mobile-${item.id}`}>
@@ -933,6 +994,7 @@ export default function RecurringPage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                </div>
               }
             />
           );
@@ -967,21 +1029,24 @@ export default function RecurringPage() {
                   return (
                     <TableRow key={item.id} data-testid={`row-recurring-${item.id}`}>
                       <TableCell className="py-1.5">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 mobile-touch-target" data-testid={`button-actions-recurring-${item.id}`}>
-                              <MoreHorizontal className="w-3.5 h-3.5" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start">
-                            <DropdownMenuItem onSelect={() => setTimeout(() => { setEditItem(item); setDialogOpen(true); }, 0)} data-testid={`menu-edit-recurring-${item.id}`}>
-                              <Pencil className="w-3.5 h-3.5 mr-2" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setTimeout(() => setDeleteId(item.id), 0)} className="text-destructive" data-testid={`menu-delete-recurring-${item.id}`}>
-                              <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <div className="flex items-center gap-0.5">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 mobile-touch-target" data-testid={`button-actions-recurring-${item.id}`}>
+                                <MoreHorizontal className="w-3.5 h-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              <DropdownMenuItem onSelect={() => setTimeout(() => { setEditItem(item); setDialogOpen(true); }, 0)} data-testid={`menu-edit-recurring-${item.id}`}>
+                                <Pencil className="w-3.5 h-3.5 mr-2" /> Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => setTimeout(() => setDeleteId(item.id), 0)} className="text-destructive" data-testid={`menu-delete-recurring-${item.id}`}>
+                                <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          <SchedulePopover item={item} />
+                        </div>
                       </TableCell>
                       {colVis.isVisible("cabinId") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={item.cabinId} /></TableCell>}
                       {colVis.isVisible("cabinName") && <TableCell className="truncate-cell overflow-hidden font-medium py-1.5"><TruncatedCell text={cabinLookup[item.cabinId] || ""} /></TableCell>}
