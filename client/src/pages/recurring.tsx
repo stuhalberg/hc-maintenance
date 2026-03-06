@@ -881,16 +881,18 @@ export default function RecurringPage() {
                 <>
                   <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${STATUS_COLORS[item.status || "Active"]}`}>{item.status || "Active"}</Badge>
                   <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${PRIORITY_COLORS[item.priority || "High"]}`}>{item.priority || "High"}</Badge>
-                  {isOverdue && (
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300">
-                      {Math.abs(daysUntilDue!)}d overdue
-                    </Badge>
-                  )}
-                  {isDueSoon && !isOverdue && (
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-                      Due in {daysUntilDue}d
-                    </Badge>
-                  )}
+                  {(() => {
+                    const nextDue = getItemNextDueDate(item);
+                    if (nextDue) {
+                      const dateStr = nextDue.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+                      return (
+                        <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${isOverdue ? "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300" : isDueSoon ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" : "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"}`}>
+                          {dateStr}{isOverdue ? ` (${Math.abs(daysUntilDue!)}d overdue)` : ` (${daysUntilDue}d)`}
+                        </Badge>
+                      );
+                    }
+                    return null;
+                  })()}
                 </>
               }
               details={
@@ -994,11 +996,19 @@ export default function RecurringPage() {
                       {colVis.isVisible("lastDone") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={displayDate(item.lastDone) || "Never"} /></TableCell>}
                       {colVis.isVisible("recurrDays") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={getItemDescription(item)} /></TableCell>}
                       {colVis.isVisible("nextDue") && <TableCell className="py-1.5">
-                        {daysUntilDue !== null ? (
-                          <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${isOverdue ? "bg-red-100 text-red-800" : isDueSoon ? "bg-amber-100 text-amber-800" : "bg-green-100 text-green-800"}`}>
-                            {isOverdue ? `${Math.abs(daysUntilDue)}d overdue` : `${daysUntilDue}d`}
-                          </Badge>
-                        ) : <span className="text-[11px] text-muted-foreground">--</span>}
+                        {(() => {
+                          const nextDue = getItemNextDueDate(item);
+                          if (!nextDue) return <span className="text-[11px] text-muted-foreground">--</span>;
+                          const dateStr = nextDue.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                          return (
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px]">{dateStr}</span>
+                              <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${isOverdue ? "bg-red-100 text-red-800" : isDueSoon ? "bg-amber-100 text-amber-800" : "bg-green-100 text-green-800"}`}>
+                                {isOverdue ? `${Math.abs(daysUntilDue!)}d overdue` : `${daysUntilDue}d`}
+                              </Badge>
+                            </div>
+                          );
+                        })()}
                       </TableCell>}
                     </TableRow>
                   );
