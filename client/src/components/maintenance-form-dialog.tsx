@@ -110,7 +110,7 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
   });
 
   const watchedStatus = form.watch("status");
-  const isOrderStatus = watchedStatus === "Order";
+  const isOrderStatus = watchedStatus === "Need to Order" || watchedStatus === "Ordered";
 
   useEffect(() => {
     if (isOrderStatus) {
@@ -218,7 +218,7 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
       const logDate = editItem?.logDate || new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" }).replace(" ", "T");
-      const oItems = values.status === "Order" ? orderItems : null;
+      const oItems = (values.status === "Need to Order" || values.status === "Ordered") ? orderItems : null;
 
       if (editItem) {
         const cabin = cabins?.find((c) => c.unitId === values.cabinId);

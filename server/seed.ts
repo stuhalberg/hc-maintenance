@@ -62,7 +62,7 @@ const CABINS_DATA = [
 
 const PEOPLE_DATA = ["Josh", "Christia", "Matt", "Pat", "Vendor", "MCM"];
 const PRIORITIES_DATA = ["Emergency", "High", "Med", "Low", "Info"];
-const MAINT_STATUSES_DATA = ["New", "Complete", "Order", "MCM Maint", "Info Only", "Schedule with Vendor Needed", "Escalated"];
+const MAINT_STATUSES_DATA = ["New", "Complete", "Need to Order", "Ordered", "MCM Maint", "Info Only", "Schedule with Vendor Needed", "Escalated"];
 const RECURRING_STATUSES_DATA = ["Active", "Inactive"];
 
 function excelDateToString(val: any): string | null {
@@ -272,7 +272,7 @@ export async function seedDatabase() {
       recipientType: "all_admins",
       customRecipients: null,
       subjectTemplate: "🔄 {{createdCount}} Recurring Task(s) Auto-Created",
-      bodyTemplate: "The automated daily check created {{createdCount}} recurring maintenance task(s).\n\n{{taskList}}\n\nTime: {{triggeredAt}}",
+      bodyTemplate: "The automated daily check created {{createdCount}} recurring maintenance task(s).\n\nTime: {{triggeredAt}}",
     });
   }
 
@@ -322,7 +322,7 @@ export async function seedDatabase() {
       recipientType: "all_admins",
       customRecipients: null,
       subjectTemplate: "🔄 {{createdCount}} Recurring Task(s) Auto-Created",
-      bodyTemplate: "The automated daily check created {{createdCount}} recurring maintenance task(s).\n\n{{taskList}}\n\nTime: {{triggeredAt}}",
+      bodyTemplate: "The automated daily check created {{createdCount}} recurring maintenance task(s).\n\nTime: {{triggeredAt}}",
     });
     console.log("Seeded 5 default email notification rules");
   }

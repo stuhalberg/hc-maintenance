@@ -16,7 +16,6 @@ export interface TriggerData {
   comment: string;
   photoCount: number;
   createdCount?: number;
-  taskList?: string;
 }
 
 const TEMPLATE_VARS: Record<string, (data: TriggerData, triggeredBy: string) => string> = {
@@ -33,7 +32,6 @@ const TEMPLATE_VARS: Record<string, (data: TriggerData, triggeredBy: string) => 
   "{{triggeredBy}}": (_d, by) => by,
   "{{triggeredAt}}": () => new Date().toLocaleString("en-US", { timeZone: "America/New_York" }),
   "{{createdCount}}": (d) => String(d.createdCount || 0),
-  "{{taskList}}": (d) => d.taskList || "(none)",
 };
 
 function fillTemplate(template: string, data: TriggerData, triggeredBy: string): string {

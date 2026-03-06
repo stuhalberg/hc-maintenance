@@ -489,7 +489,7 @@ export async function registerRoutes(
     const id = parseInt(req.params.id);
     const log = await storage.getMaintenanceLog(id);
     if (!log) return res.status(404).json({ message: "Not found" });
-    if (log.status === "Order" && Array.isArray(log.orderItems) && log.orderItems.length > 0) {
+    if ((log.status === "Need to Order" || log.status === "Ordered") && Array.isArray(log.orderItems) && log.orderItems.length > 0) {
       const allDone = (log.orderItems as any[]).every((item: any) => item.completed);
       if (!allDone) return res.status(400).json({ message: "All order items must be completed before marking this task complete" });
     }
@@ -541,7 +541,7 @@ export async function registerRoutes(
     const results = [];
     for (const id of ids) {
       const log = await storage.getMaintenanceLog(id);
-      if (log && log.status === "Order" && Array.isArray(log.orderItems) && log.orderItems.length > 0) {
+      if (log && (log.status === "Need to Order" || log.status === "Ordered") && Array.isArray(log.orderItems) && log.orderItems.length > 0) {
         const allDone = (log.orderItems as any[]).every((item: any) => item.completed);
         if (!allDone) { skipped.push(id); continue; }
       }
@@ -1833,7 +1833,7 @@ export async function registerRoutes(
 DATABASE SCHEMA (PostgreSQL):
 
 TABLE cabins (id serial PK, unit_id text UNIQUE, name text, address text, type text ['City'|'County'], snow_notes text)
-TABLE maintenance_logs (id serial PK, cabin_id text, cabin_name text, description text, notes text, assigned_to text, assigned boolean, priority text, status text, type text ['Recurring'|'Non-Recurring'], recurring text, log_date text, completed_date text, completed_by text, photo text, comment text, order_items jsonb -- array of {name, completed} for Order status tasks)
+TABLE maintenance_logs (id serial PK, cabin_id text, cabin_name text, description text, notes text, assigned_to text, assigned boolean, priority text, status text, type text ['Recurring'|'Non-Recurring'], recurring text, log_date text, completed_date text, completed_by text, photo text, comment text, order_items jsonb -- array of {name, completed} for "Need to Order" or "Ordered" status tasks)
 TABLE maintenance_photos (id serial PK, maintenance_log_id integer, url text, uploaded_at text)
 TABLE recurring_maintenance (id serial PK, cabin_id text, recurring_task_id integer, description text, assigned_to text, priority text, status text ['Active'|'Inactive'], last_done text, recurr_days integer)
 TABLE validation_recurring_tasks (id serial PK, name text, notes text, recurr_days integer)
@@ -1857,7 +1857,7 @@ IMPORTANT NOTES:
 - Cabin type "City" = Gatlinburg city limits, "County" = Sevier County outside city.
 - A recurring task is "overdue" when last_done + recurr_days interval < today (or last_done IS NULL).
 - Priority values: Emergency, High, Med, Low, Info
-- Maintenance status values: New, Complete, Order, MCM Maint, Info Only, Schedule with Vendor Needed, Escalated
+- Maintenance status values: New, Complete, Need to Order, Ordered, MCM Maint, Info Only, Schedule with Vendor Needed, Escalated
 - People: Josh, Christia, Matt, Pat, Vendor, MCM
 
 BOOKING & AVAILABILITY QUERY PATTERNS:

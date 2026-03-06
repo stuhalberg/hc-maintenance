@@ -327,7 +327,7 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
 
   if (!item || !open) return null;
 
-  const hasIncompleteOrderItems = item.status === "Order" && Array.isArray(item.orderItems) && (item.orderItems as any[]).length > 0 && !(item.orderItems as any[]).every((i: any) => i.completed);
+  const hasIncompleteOrderItems = (item.status === "Need to Order" || item.status === "Ordered") && Array.isArray(item.orderItems) && (item.orderItems as any[]).length > 0 && !(item.orderItems as any[]).every((i: any) => i.completed);
 
   return (
     <div className="fixed inset-0 z-50">
@@ -1047,12 +1047,16 @@ export default function WeeklyViewPage() {
                                 {day.items.filter((i) => selectedIds.has(i.logId)).length} of {day.items.length} selected
                               </span>
                             </div>
-                          {(mobileSearchFilteredDays.find((d) => d.date === day.date)?.items || day.items).map((item, idx) => (
+                          {(() => { let mCabinBand = 0; let mPrevCabin = ""; const mItems = mobileSearchFilteredDays.find((d) => d.date === day.date)?.items || day.items; return mItems.map((item, idx) => {
+                                if (idx > 0 && item.cabinId !== mPrevCabin) mCabinBand++;
+                                mPrevCabin = item.cabinId;
+                                const mBandBg = mCabinBand % 2 === 1 ? "bg-muted/30" : "bg-background";
+                                return (
                             <div
                               key={`${item.logId}-${idx}`}
                               data-testid={`mobile-card-weekly-${item.logId}`}
-                              className={`border rounded-lg px-3 py-2 bg-background transition-colors ${
-                                selectedIds.has(item.logId) ? "border-primary/50 bg-primary/5" : "border-border"
+                              className={`border rounded-lg px-3 py-2 transition-colors ${
+                                selectedIds.has(item.logId) ? "border-primary/50 bg-primary/5" : `border-border ${mBandBg}`
                               } cursor-pointer active:bg-muted/50`}
                               onClick={(e) => {
                                 if ((e.target as HTMLElement).closest('button, [role="menuitem"], [role="checkbox"], label, input')) return;
@@ -1129,7 +1133,7 @@ export default function WeeklyViewPage() {
                                 </div>
                               </div>
                             </div>
-                          ))}
+                          ); })})()}
                         </div>
                         <div className="hidden md:block overflow-auto">
                           <table className="w-full text-[11px]" style={{ tableLayout: colResize.isDragging ? "fixed" : "auto" }} data-testid={`table-weekly-${day.date}`}>
@@ -1197,10 +1201,14 @@ export default function WeeklyViewPage() {
                               </tr>
                             </thead>
                             <tbody>
-                              {day.items.map((item, idx) => (
+                              {(() => { let cabinBand = 0; let prevCabin = ""; return day.items.map((item, idx) => {
+                                if (idx > 0 && item.cabinId !== prevCabin) cabinBand++;
+                                prevCabin = item.cabinId;
+                                const bandBg = cabinBand % 2 === 1 ? "bg-muted/30" : "";
+                                return (
                                 <tr
                                   key={`${item.logId}-${idx}`}
-                                  className={`border-t hover-elevate ${selectedIds.has(item.logId) ? "bg-primary/5" : ""}`}
+                                  className={`border-t hover-elevate ${selectedIds.has(item.logId) ? "bg-primary/5" : bandBg}`}
                                   data-testid={`row-weekly-${day.date}-${item.logId}`}
                                 >
                                   <td className="px-2 py-1">
@@ -1275,7 +1283,7 @@ export default function WeeklyViewPage() {
                                   {isColumnVisible("type") && <td className="px-2 py-1 overflow-hidden truncate-cell"><TruncatedCell text={item.type} /></td>}
                                   {isColumnVisible("photos") && <td className="px-2 py-1 overflow-hidden truncate-cell"><PhotoThumbnails logId={item.logId} /></td>}
                                 </tr>
-                              ))}
+                              ); })})()}
                             </tbody>
                           </table>
                         </div>

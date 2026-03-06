@@ -267,7 +267,7 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
 
   if (!item || !open) return null;
 
-  const hasIncompleteOrderItems = item.status === "Order" && Array.isArray(item.orderItems) && (item.orderItems as any[]).length > 0 && !(item.orderItems as any[]).every((i: any) => i.completed);
+  const hasIncompleteOrderItems = (item.status === "Need to Order" || item.status === "Ordered") && Array.isArray(item.orderItems) && (item.orderItems as any[]).length > 0 && !(item.orderItems as any[]).every((i: any) => i.completed);
 
   return (
     <div className="fixed inset-0 z-50">
@@ -572,7 +572,6 @@ export default function MaintenanceLogPage() {
     },
     onSettled: (_d, _e, vars) => {
       pendingAssignedRef.current.delete(vars.id);
-      queryClient.invalidateQueries({ queryKey: ["/api/maintenance-logs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/weekly-tasks"] });
     },
   });
@@ -1076,7 +1075,7 @@ export default function MaintenanceLogPage() {
                     </TableCell>}
                     {colVis.isVisible("status") && <TableCell className="truncate-cell py-1.5 overflow-hidden">
                       <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${STATUS_COLORS[log.status || "New"]}`}>{log.status}</Badge>
-                      {log.status === "Order" && Array.isArray(log.orderItems) && (log.orderItems as any[]).length > 0 && (
+                      {(log.status === "Need to Order" || log.status === "Ordered") && Array.isArray(log.orderItems) && (log.orderItems as any[]).length > 0 && (
                         <span className="text-[9px] text-muted-foreground ml-1">{(log.orderItems as any[]).filter((i: any) => i.completed).length}/{(log.orderItems as any[]).length}</span>
                       )}
                     </TableCell>}

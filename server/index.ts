@@ -6,6 +6,7 @@ import { createServer } from "http";
 import { seedDatabase } from "./seed";
 import { processEmailTrigger, type TriggerData } from "./email-notifications";
 import { storage } from "./storage";
+import { db } from "./db";
 
 const app = express();
 const httpServer = createServer(app);
@@ -94,6 +95,17 @@ app.use((req, res, next) => {
     console.error("Error seeding database:", err);
   }
 
+  try {
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`UPDATE maintenance_logs SET status = 'Need to Order' WHERE status = 'Order'`);
+    await db.execute(sql`UPDATE validation_maint_statuses SET name = 'Need to Order' WHERE name = 'Order'`);
+    await db.execute(sql`INSERT INTO validation_maint_statuses (name) SELECT 'Ordered' WHERE NOT EXISTS (SELECT 1 FROM validation_maint_statuses WHERE name = 'Ordered')`);
+    await db.execute(sql`UPDATE email_notification_rules SET body_template = REPLACE(body_template, '{{taskList}}', '') WHERE body_template LIKE '%{{taskList}}%'`);
+    log("Startup migrations complete (Order→Need to Order, taskList removal)");
+  } catch (err) {
+    console.error("Startup migration error:", err);
+  }
+
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
@@ -136,7 +148,6 @@ async function executeRecurringTaskRun() {
     log(`[SCHEDULER] Recurring task auto-check complete: ${result.createdCount} created, ${result.skippedAlreadyOpenCount} already open, ${result.skippedNotDueCount} not due`);
 
     if (result.createdCount > 0) {
-      const taskList = result.created.map((t) => `• ${t.cabinName} — ${t.task}`).join("\n");
       const triggerData: TriggerData = {
         cabinId: "",
         cabinName: "",
@@ -149,7 +160,6 @@ async function executeRecurringTaskRun() {
         comment: "",
         photoCount: 0,
         createdCount: result.createdCount,
-        taskList,
       };
       await processEmailTrigger("recurring_tasks_auto_created", triggerData, "system (automated)");
     }

@@ -9,7 +9,8 @@ export const PRIORITY_COLORS: Record<string, string> = {
 export const STATUS_COLORS: Record<string, string> = {
   New: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300",
   Complete: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-  Order: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
+  "Need to Order": "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
+  Ordered: "bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300",
   "MCM Maint": "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300",
   "Info Only": "bg-gray-100 text-gray-700 dark:bg-gray-800/30 dark:text-gray-300",
   "Schedule with Vendor Needed": "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",

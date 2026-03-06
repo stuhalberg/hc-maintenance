@@ -181,13 +181,13 @@ export default function AppDocumentationPage() {
               "Bulk Complete: Mark all selected items as complete with a single Completed Date and Completed By.",
               "Bulk Delete: Delete all selected items with a confirmation dialog.",
             ]} />
-            <SubHeading>Order Status & Order Items</SubHeading>
+            <SubHeading>Need to Order / Ordered Status & Order Items</SubHeading>
             <Paragraph>
-              When a maintenance item's status is set to "Order", a special Order Items section appears in the edit form. This allows tracking individual items that need to be ordered as a checklist. Each order item can be marked as received/completed. A progress indicator (e.g., "2/3") shows in the table. Items with incomplete order items cannot be marked as Complete until all order items are checked off.
+              When a maintenance item's status is set to "Need to Order" or "Ordered", a special Order Items section appears in the edit form. This allows tracking individual items that need to be ordered as a checklist. Each order item can be marked as received/completed. A progress indicator (e.g., "2/3") shows in the table. Items with incomplete order items cannot be marked as Complete until all order items are checked off.
             </Paragraph>
             <SubHeading>Mark Complete Workflow</SubHeading>
             <Paragraph>
-              Select "Mark Complete" from the row's ellipsis menu to open a dialog. Fill in the Completed Date (defaults to today), Completed By (select from people list), optionally update Notes and Comment, and attach photos. The item's status changes to Complete and it moves to the Completed Maintenance page. If the item has an "Order" status with incomplete order items, the complete action is blocked until all items are checked off.
+              Select "Mark Complete" from the row's ellipsis menu to open a dialog. Fill in the Completed Date (defaults to today), Completed By (select from people list), optionally update Notes and Comment, and attach photos. The item's status changes to Complete and it moves to the Completed Maintenance page. If the item has a "Need to Order" or "Ordered" status with incomplete order items, the complete action is blocked until all items are checked off.
             </Paragraph>
           </DocSection>
 

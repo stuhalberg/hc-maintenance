@@ -45,7 +45,7 @@ const TEMPLATE_PLACEHOLDERS = [
   "{{cabinName}}", "{{cabinId}}", "{{task}}", "{{notes}}",
   "{{priority}}", "{{status}}", "{{assignedTo}}", "{{comment}}",
   "{{photoCount}}", "{{triggeredBy}}", "{{triggeredAt}}", "{{type}}",
-  "{{createdCount}}", "{{taskList}}",
+  "{{createdCount}}",
 ];
 
 export default function EmailNotificationsPage() {
