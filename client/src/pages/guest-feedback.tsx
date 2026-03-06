@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "wouter";
 import { CheckCircle2 } from "lucide-react";
+import logoPath from "@assets/heavens-cabins-logo.png";
 
 interface CabinData {
   unitId: string;
@@ -34,17 +35,18 @@ type RatingKey = typeof RATING_CATEGORIES[number]["key"];
 
 function RatingSelector({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
   return (
-    <div className="flex gap-2 mt-2">
+    <div className="flex gap-2 mt-3">
       {[5, 4, 3, 2, 1, 0].map((n) => (
         <button
           key={n}
           type="button"
           onClick={() => onChange(n)}
           data-testid={`rating-${n}`}
-          className={`w-10 h-10 rounded-lg text-sm font-semibold transition-all border-2 ${
+          style={{ fontFamily: "'Lato', sans-serif" }}
+          className={`w-11 h-11 rounded-full text-sm font-bold transition-all border-2 ${
             value === n
-              ? "bg-[#1e3a5f] text-white border-[#1e3a5f] scale-110"
-              : "bg-white text-[#1e3a5f] border-[#d4c5b0] hover:border-[#9a7352] hover:bg-[#f5f0eb]"
+              ? "bg-[#9a7352] text-white border-[#9a7352] scale-110 shadow-md"
+              : "bg-white text-[#3d5a73] border-[#c8bfb3] hover:border-[#9a7352] hover:text-[#9a7352]"
           }`}
         >
           {n}
@@ -127,18 +129,19 @@ export default function GuestFeedbackPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f5f0eb]">
-        <p className="text-[#5a4a3a]">Loading...</p>
+      <div className="min-h-screen flex items-center justify-center bg-white" style={{ fontFamily: "'Lato', sans-serif" }}>
+        <p className="text-[#3d5a73]">Loading...</p>
       </div>
     );
   }
 
   if (notFound) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f5f0eb]">
+      <div className="min-h-screen flex items-center justify-center bg-white" style={{ fontFamily: "'Lato', sans-serif" }}>
         <div className="text-center p-8">
-          <h1 className="text-2xl font-bold text-[#1e3a5f] mb-2">Cabin Not Found</h1>
-          <p className="text-[#5a4a3a]">The cabin you're looking for doesn't exist.</p>
+          <img src={logoPath} alt="Heaven's Cabins" className="h-16 mx-auto mb-6" />
+          <h1 className="text-2xl text-[#3d5a73] mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>Cabin Not Found</h1>
+          <p className="text-[#6b7b8a]">The cabin you're looking for doesn't exist.</p>
         </div>
       </div>
     );
@@ -146,41 +149,56 @@ export default function GuestFeedbackPage() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f5f0eb] px-4">
+      <div className="min-h-screen flex items-center justify-center bg-white px-4" style={{ fontFamily: "'Lato', sans-serif" }}>
         <div className="text-center p-8 max-w-md">
-          <CheckCircle2 className="w-16 h-16 text-green-600 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-[#1e3a5f] mb-2">Thank You!</h1>
-          <p className="text-[#5a4a3a] text-lg">
-            Your feedback for <span className="font-semibold">{cabin?.name}</span> has been submitted.
+          <img src={logoPath} alt="Heaven's Cabins" className="h-16 mx-auto mb-6" />
+          <CheckCircle2 className="w-14 h-14 text-[#9a7352] mx-auto mb-4" />
+          <h1 className="text-3xl text-[#3d5a73] mb-3" style={{ fontFamily: "'Playfair Display', serif" }}>Thank You!</h1>
+          <p className="text-[#3d5a73] text-lg" style={{ fontFamily: "'Lato', sans-serif" }}>
+            Your feedback for <span className="font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>{cabin?.name}</span> has been submitted.
           </p>
-          <p className="text-[#5a4a3a] mt-2">We hope you enjoyed your stay and look forward to welcoming you back!</p>
+          <p className="text-[#6b7b8a] mt-3">We hope you enjoyed your stay and look forward to welcoming you back!</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f0eb]">
-      <div className="bg-[#1e3a5f] text-white py-6 px-4 text-center">
-        <h1 className="text-xl md:text-2xl font-bold" data-testid="text-feedback-title">
+    <div className="min-h-screen bg-white" style={{ fontFamily: "'Lato', sans-serif" }}>
+      <div className="bg-[#3d5a73] py-6 px-4 text-center">
+        <img src={logoPath} alt="Heaven's Cabins" className="h-14 md:h-16 mx-auto mb-4" data-testid="img-logo" />
+        <h1
+          className="text-xl md:text-2xl text-white italic"
+          style={{ fontFamily: "'Playfair Display', serif" }}
+          data-testid="text-feedback-title"
+        >
           Please rate us upon checking out of{" "}
-          <span className="text-[#d4c5b0]">{cabin?.name}</span>
+          <span className="text-[#d4c5b0] font-semibold">{cabin?.name}</span>
         </h1>
       </div>
 
-      <div className="max-w-lg mx-auto px-4 py-8">
-        <h2 className="text-2xl font-bold text-[#1e3a5f] text-center mb-8" data-testid="text-feedback-subtitle">
+      <div className="max-w-lg mx-auto px-4 py-10">
+        <h2
+          className="text-3xl text-[#3d5a73] text-center mb-10 italic"
+          style={{ fontFamily: "'Playfair Display', serif" }}
+          data-testid="text-feedback-subtitle"
+        >
           How Was Your Stay?
         </h2>
 
         <div className="space-y-8">
           {RATING_CATEGORIES.map((cat) => (
             <div key={cat.key}>
-              <label className="block text-base font-semibold text-[#1e3a5f]">
+              <label
+                className="block text-base font-bold text-[#3d5a73]"
+                style={{ fontFamily: "'Lato', sans-serif" }}
+              >
                 {cat.label}
               </label>
               {cat.description && (
-                <p className="text-sm text-[#5a4a3a] mt-0.5">{cat.description}</p>
+                <p className="text-sm text-[#6b7b8a] mt-0.5" style={{ fontFamily: "'Lato', sans-serif" }}>
+                  {cat.description}
+                </p>
               )}
               <RatingSelector
                 value={ratings[cat.key]}
@@ -196,10 +214,7 @@ export default function GuestFeedbackPage() {
           ))}
 
           <div>
-            <label className="block text-base font-semibold text-[#1e3a5f] mb-2">
-              Additional Feedback
-            </label>
-            <p className="text-sm text-[#5a4a3a] mb-2">
+            <p className="text-sm text-[#3d5a73] mb-3 leading-relaxed" style={{ fontFamily: "'Lato', sans-serif" }}>
               Your feedback is helpful for us to improve overall guest experience. Please share specific details
               regarding your ratings above, maintenance concerns, worn furniture issues, or other suggestions that
               could have improved your stay. Thank you for sharing your insights!
@@ -208,7 +223,8 @@ export default function GuestFeedbackPage() {
               value={comments}
               onChange={(e) => setComments(e.target.value)}
               rows={5}
-              className="w-full rounded-lg border-2 border-[#d4c5b0] p-3 text-sm focus:border-[#9a7352] focus:outline-none focus:ring-1 focus:ring-[#9a7352] bg-white"
+              style={{ fontFamily: "'Lato', sans-serif" }}
+              className="w-full rounded-lg border border-[#c8bfb3] p-3 text-sm text-[#3d5a73] focus:border-[#9a7352] focus:outline-none focus:ring-1 focus:ring-[#9a7352] bg-white"
               placeholder="Share your thoughts..."
               data-testid="input-feedback-comments"
             />
@@ -217,16 +233,21 @@ export default function GuestFeedbackPage() {
           <button
             onClick={handleSubmit}
             disabled={submitting}
-            className="w-full py-3 rounded-lg text-white font-semibold text-lg transition-all bg-[#9a7352] hover:bg-[#7d5d3f] disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ fontFamily: "'Lato', sans-serif" }}
+            className="w-full py-3.5 rounded-lg text-white font-bold text-base tracking-wide uppercase transition-all bg-[#9a7352] hover:bg-[#7d5d3f] disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
             data-testid="button-checkout-submit"
           >
             {submitting ? "Submitting..." : "Checkout Now"}
           </button>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-[#d4c5b0] text-center">
-          <p className="text-sm text-[#5a4a3a]">
-            &copy; {new Date().getFullYear()} Heaven's Cabins. All Rights Reserved.
+        <div className="mt-16 pt-6 border-t border-[#e5ddd3] text-center">
+          <p className="text-xs text-[#6b7b8a]" style={{ fontFamily: "'Lato', sans-serif" }}>
+            &copy; {new Date().getFullYear()}{" "}
+            <a href="https://www.heavenscabins.com" className="text-[#9a7352] hover:underline" target="_blank" rel="noopener noreferrer">
+              Heaven's Cabins
+            </a>
+            . All Rights Reserved.
           </p>
         </div>
       </div>
