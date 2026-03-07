@@ -438,7 +438,7 @@ export default function WeeklyViewPage() {
   const isActualUser = actualRole === "User";
   const isAdmin = actualRole === "Administrator";
 
-  const [viewAs, setViewAs] = useState<string>("admin");
+  const [viewAs, setViewAs] = useState<string>(isActualUser ? (EMAIL_TO_PERSON[actualEmail] || "admin") : "admin");
 
   const effectivePersonFilter = useMemo(() => {
     if (viewAs !== "admin") {
@@ -774,9 +774,10 @@ export default function WeeklyViewPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="admin">Administrator</SelectItem>
+              {!isActualUser && <SelectItem value="admin">Administrator</SelectItem>}
               <SelectItem value="Josh">View as Josh</SelectItem>
               <SelectItem value="Christia">View as Christia</SelectItem>
+              <SelectItem value="Matt">View as Matt</SelectItem>
               <SelectItem value="Vendor">View as Vendor</SelectItem>
               <SelectItem value="MCM">View as MCM</SelectItem>
             </SelectContent>
