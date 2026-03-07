@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { displayDate } from "@/lib/utils";
@@ -30,7 +30,7 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, Search, Trash2, Pencil, ChevronDown, ChevronLeft, ChevronRight, X, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, RefreshCw, Play, User, Calendar, Clock, AlertTriangle, FileText, Download } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, ChevronDown, ChevronLeft, ChevronRight, X, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, RefreshCw, Play, User, Calendar, Clock, AlertTriangle, FileText, Download, ChevronsUpDown, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { STATUS_COLORS, PRIORITY_COLORS } from "@/lib/constants";
 import { useColumnVisibility } from "@/hooks/use-column-visibility";
@@ -274,11 +274,142 @@ function getItemDescription(item: RecurringMaintenance): string {
   return pattern ? describePattern(pattern) : item.recurrDays ? `Every ${item.recurrDays} days` : "Every 365 days";
 }
 
+function MultiTaskSelect({ recurringTasks, selectedTaskIds, onMultiChange, testId }: {
+  recurringTasks: RecurringTask[];
+  selectedTaskIds: number[];
+  onMultiChange: (ids: number[]) => void;
+  testId?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const sorted = [...recurringTasks].sort((a, b) => a.name.localeCompare(b.name));
+  const filtered = search.trim()
+    ? sorted.filter((t) => t.name.toLowerCase().includes(search.toLowerCase()))
+    : sorted;
+
+  const selectedSet = new Set(selectedTaskIds);
+
+  const toggleTask = (id: number) => {
+    const next = new Set(selectedSet);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onMultiChange(Array.from(next));
+  };
+
+  const selectAll = () => onMultiChange(filtered.map((t) => t.id));
+  const clearAll = () => onMultiChange([]);
+
+  const removeTask = (id: number) => onMultiChange(selectedTaskIds.filter((tid) => tid !== id));
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClickOutside(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setSearch("");
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && inputRef.current) inputRef.current.focus();
+  }, [open]);
+
+  const selectedTaskObjects = selectedTaskIds
+    .map((id) => recurringTasks.find((t) => t.id === id))
+    .filter(Boolean) as RecurringTask[];
+
+  return (
+    <div ref={containerRef} className="relative" data-testid={testId}>
+      <button
+        type="button"
+        onClick={() => { setOpen(!open); setSearch(""); }}
+        className={`flex min-h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background cursor-pointer hover:bg-accent/50 ${selectedTaskIds.length === 0 ? "text-muted-foreground" : ""}`}
+        data-testid={testId ? `${testId}-trigger` : undefined}
+      >
+        <span className="truncate">
+          {selectedTaskIds.length === 0
+            ? "Search & select tasks..."
+            : `${selectedTaskIds.length} task${selectedTaskIds.length !== 1 ? "s" : ""} selected`}
+        </span>
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+      </button>
+      {selectedTaskObjects.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-1.5" data-testid={testId ? `${testId}-tags` : undefined}>
+          {selectedTaskObjects.map((task) => (
+            <span key={task.id} className="inline-flex items-center gap-1 rounded-md bg-blue-100 text-blue-800 px-2 py-0.5 text-xs font-medium">
+              {task.name}
+              <button type="button" onClick={(e) => { e.stopPropagation(); removeTask(task.id); }} className="hover:text-blue-600" data-testid={testId ? `${testId}-remove-${task.id}` : undefined}>
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {open && (
+        <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover text-popover-foreground shadow-md">
+          <div className="flex items-center border-b px-3">
+            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search tasks..."
+              className="flex h-9 w-full bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground"
+              data-testid={testId ? `${testId}-search` : undefined}
+            />
+          </div>
+          <div className="flex items-center justify-between px-3 py-1.5 border-b">
+            <button type="button" onClick={selectAll} className="text-xs text-blue-600 hover:text-blue-800 font-medium" data-testid={testId ? `${testId}-select-all` : undefined}>
+              Select All ({filtered.length})
+            </button>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={clearAll} className="text-xs text-muted-foreground hover:text-foreground" data-testid={testId ? `${testId}-clear-all` : undefined}>
+                Clear
+              </button>
+              <button type="button" onClick={() => { setOpen(false); setSearch(""); }} className="text-xs font-medium bg-primary text-primary-foreground px-3 py-1 rounded-md hover:bg-primary/90" data-testid={testId ? `${testId}-done` : undefined}>
+                Done
+              </button>
+            </div>
+          </div>
+          <div className="max-h-[200px] overflow-y-auto p-1">
+            {filtered.length === 0 ? (
+              <div className="py-4 text-center text-xs text-muted-foreground">No tasks found</div>
+            ) : filtered.map((task) => {
+              const tp = parseRecurrencePattern(task.recurrencePattern, task.recurrDays);
+              return (
+                <button
+                  key={task.id}
+                  type="button"
+                  className={`relative flex w-full cursor-pointer select-none items-center rounded-sm py-1 pl-7 pr-2 text-xs outline-none hover:bg-accent hover:text-accent-foreground ${selectedSet.has(task.id) ? "bg-accent" : ""}`}
+                  onClick={() => toggleTask(task.id)}
+                  data-testid={testId ? `${testId}-option-${task.id}` : undefined}
+                >
+                  {selectedSet.has(task.id) && <Check className="absolute left-2 h-3.5 w-3.5" />}
+                  <span>{task.name} ({tp ? describePattern(tp) : `${task.recurrDays ?? 365}d`})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolean; onClose: () => void; editItem: RecurringMaintenance | null; isAdmin: boolean }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [cabinId, setCabinId] = useState("");
+  const [selectedCabins, setSelectedCabins] = useState<string[]>([]);
   const [recurringTaskId, setRecurringTaskId] = useState("");
+  const [selectedTaskIds, setSelectedTaskIds] = useState<number[]>([]);
   const [description, setDescription] = useState("");
   const [assignedTo, setAssignedTo] = useState("Josh");
   const [priority, setPriority] = useState("High");
@@ -292,15 +423,20 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
   const { data: recurringStatuses = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/recurring-statuses"] });
   const { data: recurringTasks = [] } = useQuery<RecurringTask[]>({ queryKey: ["/api/validation/recurring-tasks"] });
 
+  const isNewMode = !editItem;
+
   const selectedTask = useMemo(() => {
+    if (isNewMode) return null;
     if (!recurringTaskId || recurringTaskId === "custom") return null;
     return recurringTasks.find((t) => t.id === parseInt(recurringTaskId)) || null;
-  }, [recurringTaskId, recurringTasks]);
+  }, [recurringTaskId, recurringTasks, isNewMode]);
 
   useEffect(() => {
     if (open && editItem) {
       setCabinId(editItem.cabinId);
+      setSelectedCabins([]);
       setRecurringTaskId(editItem.recurringTaskId?.toString() || "");
+      setSelectedTaskIds([]);
       setDescription(editItem.description);
       setAssignedTo(editItem.assignedTo || "Josh");
       setPriority(editItem.priority || "High");
@@ -310,7 +446,9 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
       setLastDone(editItem.lastDone || "");
     } else if (open) {
       setCabinId("");
+      setSelectedCabins([]);
       setRecurringTaskId("");
+      setSelectedTaskIds([]);
       setDescription("");
       setAssignedTo("Josh");
       setPriority("High");
@@ -328,27 +466,72 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
     }
   }, [selectedTask]);
 
+  const canSave = editItem
+    ? cabinId && description.trim()
+    : selectedCabins.length > 0 && (selectedTaskIds.length > 0 || description.trim());
+
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const data: Record<string, unknown> = {
-        cabinId,
-        recurringTaskId: recurringTaskId && recurringTaskId !== "custom" ? parseInt(recurringTaskId) : null,
-        description,
-        assignedTo,
-        priority,
-        status,
-        recurrencePattern: patternToJson(recurrPattern),
-        recurrDays: recurrPattern.type === "daily" ? recurrPattern.interval : null,
-      };
-      if (editItem && isAdmin) {
-        data.lastDone = lastDone || null;
+      if (editItem) {
+        const data: Record<string, unknown> = {
+          cabinId,
+          recurringTaskId: recurringTaskId && recurringTaskId !== "custom" ? parseInt(recurringTaskId) : null,
+          description,
+          assignedTo,
+          priority,
+          status,
+          recurrencePattern: patternToJson(recurrPattern),
+          recurrDays: recurrPattern.type === "daily" ? recurrPattern.interval : null,
+        };
+        if (isAdmin) data.lastDone = lastDone || null;
+        return apiRequest("PATCH", `/api/recurring-maintenance/${editItem.id}`, data);
       }
-      if (editItem) return apiRequest("PATCH", `/api/recurring-maintenance/${editItem.id}`, data);
-      return apiRequest("POST", "/api/recurring-maintenance", data);
+
+      const tasksToCreate: { taskId: number | null; desc: string; pattern: string; recurrDays: number | null }[] = [];
+      if (selectedTaskIds.length > 0) {
+        for (const tid of selectedTaskIds) {
+          const task = recurringTasks.find((t) => t.id === tid);
+          if (task) {
+            const tp = parseRecurrencePattern(task.recurrencePattern, task.recurrDays);
+            tasksToCreate.push({
+              taskId: task.id,
+              desc: task.name,
+              pattern: task.recurrencePattern || patternToJson(tp || defaultPattern()),
+              recurrDays: tp?.type === "daily" ? tp.interval : null,
+            });
+          }
+        }
+      } else if (description.trim()) {
+        tasksToCreate.push({
+          taskId: null,
+          desc: description.trim(),
+          pattern: patternToJson(recurrPattern),
+          recurrDays: recurrPattern.type === "daily" ? recurrPattern.interval : null,
+        });
+      }
+
+      let createdCount = 0;
+      for (const cId of selectedCabins) {
+        for (const taskInfo of tasksToCreate) {
+          await apiRequest("POST", "/api/recurring-maintenance", {
+            cabinId: cId,
+            recurringTaskId: taskInfo.taskId,
+            description: taskInfo.desc,
+            assignedTo,
+            priority,
+            status,
+            recurrencePattern: taskInfo.pattern,
+            recurrDays: taskInfo.recurrDays,
+          });
+          createdCount++;
+        }
+      }
+      return { count: createdCount };
     },
-    onSuccess: () => {
+    onSuccess: (result: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/recurring-maintenance"] });
-      toast({ title: editItem ? "Task updated" : "Task created" });
+      const count = result?.count || 1;
+      toast({ title: editItem ? "Task updated" : `Created ${count} recurring task${count !== 1 ? "s" : ""}` });
       onClose();
     },
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
@@ -365,46 +548,79 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
             <h2 className="text-lg font-semibold leading-none tracking-tight">{editItem ? "Edit Recurring Task" : "New Recurring Task"}</h2>
             <div className="flex items-center gap-3">
               <Button variant="outline" onClick={onClose}>Cancel</Button>
-              <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !cabinId || !description.trim()} data-testid="button-save-recurring">
+              <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !canSave} data-testid="button-save-recurring">
                 {saveMutation.isPending ? "Saving..." : editItem ? "Update" : "Create"}
               </Button>
             </div>
           </div>
           <div>
-            <Label>Cabin</Label>
-            <SearchableCabinSelect
-              cabins={cabins}
-              value={cabinId}
-              onChange={setCabinId}
-              disabled={!!editItem}
-              placeholder="Select cabin..."
-              testId="select-recurring-cabin"
-            />
+            <Label>{editItem ? "Cabin" : "Cabin(s)"}</Label>
+            {editItem ? (
+              <SearchableCabinSelect
+                cabins={cabins}
+                value={cabinId}
+                onChange={setCabinId}
+                disabled={true}
+                placeholder="Select cabin..."
+                testId="select-recurring-cabin"
+              />
+            ) : (
+              <SearchableCabinSelect
+                cabins={cabins}
+                value=""
+                onChange={(val) => {
+                  if (!selectedCabins.includes(val)) setSelectedCabins([...selectedCabins, val]);
+                }}
+                multi={true}
+                selectedCabins={selectedCabins}
+                onMultiChange={setSelectedCabins}
+                placeholder="Search & select cabins..."
+                testId="select-recurring-cabin"
+              />
+            )}
           </div>
           <div>
-            <Label>Task</Label>
-            <Select value={recurringTaskId} onValueChange={setRecurringTaskId}>
-              <SelectTrigger data-testid="select-recurring-task"><SelectValue placeholder="Select task..." /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="custom">Custom (no template)</SelectItem>
-                {[...recurringTasks].sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
-                  const tp = parseRecurrencePattern(t.recurrencePattern, t.recurrDays);
-                  return <SelectItem key={t.id} value={t.id.toString()}>{t.name} ({tp ? describePattern(tp) : `${t.recurrDays ?? 365}d`})</SelectItem>;
-                })}
-              </SelectContent>
-            </Select>
+            <Label>{editItem ? "Task" : "Task(s)"}</Label>
+            {editItem ? (
+              <Select value={recurringTaskId} onValueChange={setRecurringTaskId}>
+                <SelectTrigger data-testid="select-recurring-task"><SelectValue placeholder="Select task..." /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="custom">Custom (no template)</SelectItem>
+                  {[...recurringTasks].sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
+                    const tp = parseRecurrencePattern(t.recurrencePattern, t.recurrDays);
+                    return <SelectItem key={t.id} value={t.id.toString()}>{t.name} ({tp ? describePattern(tp) : `${t.recurrDays ?? 365}d`})</SelectItem>;
+                  })}
+                </SelectContent>
+              </Select>
+            ) : (
+              <MultiTaskSelect
+                recurringTasks={recurringTasks}
+                selectedTaskIds={selectedTaskIds}
+                onMultiChange={setSelectedTaskIds}
+                testId="select-recurring-task"
+              />
+            )}
           </div>
-          {selectedTask && (
+          {editItem && selectedTask && (
             <div className="bg-muted/50 rounded-md p-3 space-y-1">
               <p className="text-xs text-muted-foreground font-medium">Task Details (read-only)</p>
               <p className="text-sm"><span className="font-medium">Notes:</span> {selectedTask.notes || "—"}</p>
               <p className="text-sm"><span className="font-medium">Schedule:</span> {(() => { const tp = parseRecurrencePattern(selectedTask.recurrencePattern, selectedTask.recurrDays); return tp ? describePattern(tp) : `${selectedTask.recurrDays ?? 365} days`; })()}</p>
             </div>
           )}
-          <div>
-            <Label>Task</Label>
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} disabled={!!selectedTask} data-testid="input-recurring-description" />
-          </div>
+          {editItem && (
+            <div>
+              <Label>Task</Label>
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} disabled={!!selectedTask} data-testid="input-recurring-description" />
+            </div>
+          )}
+          {isNewMode && selectedTaskIds.length === 0 && (
+            <div>
+              <Label>Custom Task Description</Label>
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Enter custom task description..." data-testid="input-recurring-description" />
+              <p className="text-[11px] text-muted-foreground mt-1">Only used when no task templates are selected above.</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Person</Label>
@@ -428,11 +644,13 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
               <SelectContent>{recurringStatuses.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div>
-            <Label>Schedule</Label>
-            <p className="text-sm text-muted-foreground border rounded-md px-3 py-2 bg-muted/30" data-testid="text-recurring-schedule-readonly">{describePattern(recurrPattern)}</p>
-            <p className="text-[11px] text-muted-foreground mt-1">Schedule is managed from the recurring task template in Data Validation.</p>
-          </div>
+          {editItem && (
+            <div>
+              <Label>Schedule</Label>
+              <p className="text-sm text-muted-foreground border rounded-md px-3 py-2 bg-muted/30" data-testid="text-recurring-schedule-readonly">{describePattern(recurrPattern)}</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Schedule is managed from the recurring task template in Data Validation.</p>
+            </div>
+          )}
           {isAdmin && editItem && (
             <div>
               <Label>Last Done</Label>
