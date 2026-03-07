@@ -62,6 +62,8 @@ function Router({ userRole }: { userRole: string }) {
       <Switch>
         <Route path="/weekly" component={WeeklyViewPage} />
         <Route path="/user-admin" component={UserAdminPage} />
+        <Route path="/app-docs" component={AppDocumentationPage} />
+        <Route path="/cabin-info" component={CabinInfoPage} />
         <Route component={UserRedirect} />
       </Switch>
     );
@@ -77,7 +79,7 @@ function Router({ userRole }: { userRole: string }) {
       <Route path="/recurring" component={RecurringPage} />
       <Route path="/weekly" component={WeeklyViewPage} />
       {isAdmin && <Route path="/validation" component={DataValidationPage} />}
-      {(isAdmin || isSuperUser) && <Route path="/cabin-info" component={CabinInfoPage} />}
+      <Route path="/cabin-info" component={CabinInfoPage} />
       {(isAdmin || isSuperUser) && <Route path="/bookings" component={BookingsPage} />}
       {(isAdmin || isSuperUser) && <Route path="/reservation-grid" component={BookingCalendarPage} />}
       {isAdmin && <Route path="/email-notifications" component={EmailNotificationsPage} />}

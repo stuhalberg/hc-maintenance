@@ -62,7 +62,7 @@ const allNavItems = [
   { title: "Dashboard", url: "/dashboard", icon: Home, adminOnly: false },
   { title: "Bookings", url: "/bookings", icon: FileSpreadsheet, adminOnly: true },
   { title: "Reservation Grid", url: "/reservation-grid", icon: CalendarRange, adminOnly: true },
-  { title: "Cabin Info", url: "/cabin-info", icon: Building2, adminOnly: true },
+  { title: "Cabin Info", url: "/cabin-info", icon: Building2, adminOnly: false },
   { title: "HeavenChat", url: "/ai-assistant", icon: Bot, adminOnly: true },
 ];
 
@@ -128,7 +128,7 @@ export function AppSidebar({ onLogout, userRole }: AppSidebarProps) {
   const isSuperUser = userRole === "Super User";
   const isUser = userRole === "User";
   const navItems = isUser
-    ? allNavItems.filter((item) => item.url === "/weekly")
+    ? allNavItems.filter((item) => item.url === "/weekly" || item.url === "/cabin-info")
     : isAdmin
       ? allNavItems
       : isSuperUser
@@ -183,7 +183,7 @@ export function AppSidebar({ onLogout, userRole }: AppSidebarProps) {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0">
-              {(isAdmin ? adminItems : [{ title: "User Administration", url: "/user-admin", icon: Users }]).map((item) => {
+              {(isAdmin ? adminItems : [{ title: "User Administration", url: "/user-admin", icon: Users }, { title: "App Documentation", url: "/app-docs", icon: BookOpen }]).map((item) => {
                 const isActive = location.startsWith(item.url);
                 return (
                   <SidebarMenuItem key={item.title}>

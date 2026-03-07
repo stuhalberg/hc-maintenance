@@ -441,16 +441,16 @@ export default function WeeklyViewPage() {
   const [viewAs, setViewAs] = useState<string>("admin");
 
   const effectivePersonFilter = useMemo(() => {
+    if (viewAs !== "admin") {
+      return viewAs;
+    }
     if (isActualUser) {
       return EMAIL_TO_PERSON[actualEmail] || null;
     }
-    if (isAdmin && viewAs !== "admin") {
-      return viewAs;
-    }
     return null;
-  }, [isActualUser, isAdmin, viewAs, actualEmail]);
+  }, [isActualUser, viewAs, actualEmail]);
 
-  const isRestrictedView = isActualUser || (isAdmin && viewAs !== "admin");
+  const isRestrictedView = isActualUser || viewAs !== "admin";
 
   const isColumnVisible = useCallback((key: string) => {
     if (isRestrictedView) return USER_VISIBLE_COLUMNS.has(key);
@@ -768,21 +768,19 @@ export default function WeeklyViewPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {isAdmin && (
-            <Select value={viewAs} onValueChange={setViewAs}>
-              <SelectTrigger className="w-[160px] h-8 text-xs" data-testid="select-view-as">
-                <Eye className="w-3.5 h-3.5 mr-1 shrink-0" />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="admin">Administrator</SelectItem>
-                <SelectItem value="Josh">View as Josh</SelectItem>
-                <SelectItem value="Christia">View as Christia</SelectItem>
-                <SelectItem value="Vendor">View as Vendor</SelectItem>
-                <SelectItem value="MCM">View as MCM</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
+          <Select value={viewAs} onValueChange={setViewAs}>
+            <SelectTrigger className="w-[160px] h-8 text-xs" data-testid="select-view-as">
+              <Eye className="w-3.5 h-3.5 mr-1 shrink-0" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="admin">Administrator</SelectItem>
+              <SelectItem value="Josh">View as Josh</SelectItem>
+              <SelectItem value="Christia">View as Christia</SelectItem>
+              <SelectItem value="Vendor">View as Vendor</SelectItem>
+              <SelectItem value="MCM">View as MCM</SelectItem>
+            </SelectContent>
+          </Select>
           {!isRestrictedView && <div className="hidden md:block"><ColumnVisibilityDropdown {...colVis} /></div>}
           <Button onClick={() => { setTempDays(weeklyDays); setRefreshOpen(true); }} className="bg-[#9a7352] hover:bg-[#856645] text-white" size="sm" data-testid="button-refresh-weekly">
             <RefreshCw className="w-4 h-4 mr-1" /> Change Report Dates

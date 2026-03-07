@@ -1522,7 +1522,7 @@ export async function registerRoutes(
   });
 
   // === CABIN INFO ===
-  app.get("/api/cabin-info", requireAdmin, async (req, res) => {
+  app.get("/api/cabin-info", requireAuth, async (req, res) => {
     const cabinId = req.query.cabinId as string | undefined;
     const category = req.query.category as string | undefined;
     const field = req.query.field as string | undefined;
@@ -1538,7 +1538,7 @@ export async function registerRoutes(
     res.json(rows);
   });
 
-  app.get("/api/cabin-info/categories", requireAdmin, async (req, res) => {
+  app.get("/api/cabin-info/categories", requireAuth, async (req, res) => {
     const includeInactive = req.query.includeInactive === "true";
     const query = db.selectDistinct({ category: cabinInfo.category }).from(cabinInfo);
     const rows = includeInactive
@@ -1547,7 +1547,7 @@ export async function registerRoutes(
     res.json(rows.map((r) => r.category));
   });
 
-  app.get("/api/cabin-info/fields", requireAdmin, async (req, res) => {
+  app.get("/api/cabin-info/fields", requireAuth, async (req, res) => {
     const category = req.query.category as string | undefined;
     if (!category) return res.status(400).json({ error: "category is required" });
     const includeInactive = req.query.includeInactive === "true";
@@ -1579,7 +1579,7 @@ export async function registerRoutes(
     res.json({ ok: true, count: updates.length });
   });
 
-  app.get("/api/cabin-info/structure", requireAdmin, async (_req, res) => {
+  app.get("/api/cabin-info/structure", requireAuth, async (_req, res) => {
     const rows = await db.selectDistinct({
       category: cabinInfo.category,
       field: cabinInfo.field,
