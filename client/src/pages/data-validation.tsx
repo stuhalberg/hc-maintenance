@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -24,7 +24,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Database, Plus, Pencil, Trash2, Users, AlertTriangle,
+  Database, Plus, Pencil, Trash2, Users, AlertTriangle, Search,
   ListChecks, RefreshCw, Home, Loader2, ClipboardList, Calendar,
 } from "lucide-react";
 import type { Cabin, ValidationItem, RecurringTask } from "@shared/schema";
@@ -662,8 +662,15 @@ function RecurringTasksTable() {
   const [editValues, setEditValues] = useState<{ name: string; notes: string; pattern: RecurrencePattern }>({ name: "", notes: "", pattern: defaultPattern() });
   const [addOpen, setAddOpen] = useState(false);
   const [addValues, setAddValues] = useState<{ name: string; notes: string; pattern: RecurrencePattern }>({ name: "", notes: "", pattern: defaultPattern() });
+  const [taskSearch, setTaskSearch] = useState("");
 
-  const { data: items = [], isLoading } = useQuery<RecurringTask[]>({ queryKey: ["/api/validation/recurring-tasks"] });
+  const { data: rawItems = [], isLoading } = useQuery<RecurringTask[]>({ queryKey: ["/api/validation/recurring-tasks"] });
+  const items = useMemo(() => {
+    const sorted = [...rawItems].sort((a, b) => a.name.localeCompare(b.name));
+    if (!taskSearch.trim()) return sorted;
+    const q = taskSearch.toLowerCase();
+    return sorted.filter((t) => t.name.toLowerCase().includes(q) || (t.notes && t.notes.toLowerCase().includes(q)));
+  }, [rawItems, taskSearch]);
 
   const createMutation = useMutation({
     mutationFn: (values: { name: string; notes: string; pattern: RecurrencePattern }) =>
@@ -700,10 +707,22 @@ function RecurringTasksTable() {
   return (
     <>
       <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
-        <h3 className="text-lg font-semibold" data-testid="text-validation-recurring-tasks">Recurring Tasks</h3>
-        <Button onClick={() => setAddOpen(true)} className="bg-[#9a7352] text-white" data-testid="button-add-recurring-tasks">
-          <Plus className="w-4 h-4 mr-2" /> Add New
-        </Button>
+        <h3 className="text-lg font-semibold" data-testid="text-validation-recurring-tasks">Recurring Tasks <span className="text-sm font-normal text-muted-foreground">({items.length})</span></h3>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              value={taskSearch}
+              onChange={(e) => setTaskSearch(e.target.value)}
+              placeholder="Search tasks..."
+              className="pl-8 h-8 w-48 text-sm"
+              data-testid="input-search-recurring-tasks"
+            />
+          </div>
+          <Button onClick={() => setAddOpen(true)} className="bg-[#9a7352] text-white" data-testid="button-add-recurring-tasks">
+            <Plus className="w-4 h-4 mr-2" /> Add New
+          </Button>
+        </div>
       </div>
 
       {isMobile ? (
