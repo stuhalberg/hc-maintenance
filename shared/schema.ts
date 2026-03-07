@@ -154,6 +154,7 @@ export const cabinInfo = pgTable("cabin_info", {
   field: text("field").notNull(),
   value: text("value").default(""),
   status: text("status").default("Active"),
+  sortOrder: integer("sort_order").default(0),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({

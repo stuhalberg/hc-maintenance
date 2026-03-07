@@ -1533,8 +1533,8 @@ export async function registerRoutes(
     if (category) conditions.push(eq(cabinInfo.category, category));
     if (field) conditions.push(eq(cabinInfo.field, field));
     const rows = conditions.length > 0
-      ? await db.select().from(cabinInfo).where(and(...conditions))
-      : await db.select().from(cabinInfo);
+      ? await db.select().from(cabinInfo).where(and(...conditions)).orderBy(cabinInfo.sortOrder, cabinInfo.field)
+      : await db.select().from(cabinInfo).orderBy(cabinInfo.sortOrder, cabinInfo.field);
     res.json(rows);
   });
 
@@ -1584,13 +1584,14 @@ export async function registerRoutes(
       category: cabinInfo.category,
       field: cabinInfo.field,
       status: cabinInfo.status,
-    }).from(cabinInfo).orderBy(cabinInfo.category, cabinInfo.field);
-    const structure: Record<string, { fields: { name: string; status: string }[]; status: string }> = {};
+      sortOrder: cabinInfo.sortOrder,
+    }).from(cabinInfo).orderBy(cabinInfo.category, cabinInfo.sortOrder, cabinInfo.field);
+    const structure: Record<string, { fields: { name: string; status: string; sortOrder: number }[]; status: string }> = {};
     for (const r of rows) {
       if (!structure[r.category]) {
         structure[r.category] = { fields: [], status: "Active" };
       }
-      structure[r.category].fields.push({ name: r.field, status: r.status || "Active" });
+      structure[r.category].fields.push({ name: r.field, status: r.status || "Active", sortOrder: r.sortOrder ?? 0 });
     }
     for (const cat of Object.keys(structure)) {
       const allInactive = structure[cat].fields.every((f) => f.status === "Inactive");
@@ -1599,6 +1600,17 @@ export async function registerRoutes(
       }
     }
     res.json(structure);
+  });
+
+  app.patch("/api/cabin-info/reorder-fields", requireAdmin, async (req, res) => {
+    const { category, fields } = req.body as { category: string; fields: string[] };
+    if (!category || !Array.isArray(fields)) return res.status(400).json({ error: "category and fields array are required" });
+    for (let i = 0; i < fields.length; i++) {
+      await db.update(cabinInfo)
+        .set({ sortOrder: i })
+        .where(and(eq(cabinInfo.category, category), eq(cabinInfo.field, fields[i])));
+    }
+    res.json({ ok: true });
   });
 
   app.post("/api/cabin-info/category", requireAdmin, async (req, res) => {
@@ -1616,6 +1628,7 @@ export async function registerRoutes(
       field,
       value: "",
       status: "Active",
+      sortOrder: 0,
     }));
     if (inserts.length > 0) {
       await db.insert(cabinInfo).values(inserts);
@@ -1630,6 +1643,9 @@ export async function registerRoutes(
       .where(and(eq(cabinInfo.category, category), eq(cabinInfo.field, field)))
       .limit(1);
     if (existing.length > 0) return res.status(409).json({ error: "This field already exists in the category" });
+    const maxOrder = await db.select({ max: dsql`COALESCE(MAX(${cabinInfo.sortOrder}), -1)` })
+      .from(cabinInfo).where(eq(cabinInfo.category, category));
+    const nextOrder = ((maxOrder[0]?.max as number) ?? -1) + 1;
     const allCabins = await db.select({ unitId: cabins.unitId, name: cabins.name }).from(cabins);
     const inserts = allCabins.map((c) => ({
       cabinId: c.unitId,
@@ -1638,6 +1654,7 @@ export async function registerRoutes(
       field,
       value: "",
       status: "Active",
+      sortOrder: nextOrder,
     }));
     if (inserts.length > 0) {
       await db.insert(cabinInfo).values(inserts);

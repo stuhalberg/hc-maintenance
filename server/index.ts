@@ -101,7 +101,17 @@ app.use((req, res, next) => {
     await db.execute(sql`UPDATE validation_maint_statuses SET name = 'Need to Order' WHERE name = 'Order'`);
     await db.execute(sql`INSERT INTO validation_maint_statuses (name) SELECT 'Ordered' WHERE NOT EXISTS (SELECT 1 FROM validation_maint_statuses WHERE name = 'Ordered')`);
     await db.execute(sql`UPDATE email_notification_rules SET body_template = REPLACE(body_template, '{{taskList}}', '') WHERE body_template LIKE '%{{taskList}}%'`);
-    log("Startup migrations complete (Order→Need to Order, taskList removal)");
+    await db.execute(sql`ALTER TABLE cabin_info ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0`);
+    await db.execute(sql`
+      WITH ranked AS (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY category ORDER BY field) - 1 AS rn
+        FROM cabin_info
+        WHERE sort_order = 0 OR sort_order IS NULL
+      )
+      UPDATE cabin_info SET sort_order = ranked.rn
+      FROM ranked WHERE cabin_info.id = ranked.id
+    `);
+    log("Startup migrations complete (Order→Need to Order, taskList removal, cabin_info sort_order)");
   } catch (err) {
     console.error("Startup migration error:", err);
   }

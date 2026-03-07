@@ -115,7 +115,7 @@ type EditState = {
   fields: { field: string; value: string }[];
 } | null;
 
-type StructureData = Record<string, { fields: { name: string; status: string }[]; status: string }>;
+type StructureData = Record<string, { fields: { name: string; status: string; sortOrder: number }[]; status: string }>;
 
 function ManageStructureDialog({ onClose }: { onClose: () => void }) {
   const { toast } = useToast();
@@ -193,6 +193,22 @@ function ManageStructureDialog({ onClose }: { onClose: () => void }) {
     },
     onError: (err: any) => toast({ title: "Error", description: err?.message || "Failed to rename", variant: "destructive" }),
   });
+
+  const reorderMut = useMutation({
+    mutationFn: async (data: { category: string; fields: string[] }) => apiRequest("PATCH", "/api/cabin-info/reorder-fields", data),
+    onSuccess: () => {
+      invalidate();
+    },
+    onError: () => toast({ title: "Error", description: "Failed to reorder fields", variant: "destructive" }),
+  });
+
+  const moveField = (category: string, fromIndex: number, toIndex: number) => {
+    if (!structure) return;
+    const fields = [...structure[category].fields];
+    const [moved] = fields.splice(fromIndex, 1);
+    fields.splice(toIndex, 0, moved);
+    reorderMut.mutate({ category, fields: fields.map((f) => f.name) });
+  };
 
   const toggleExpand = (cat: string) => {
     setExpanded((prev) => {
@@ -380,14 +396,36 @@ function ManageStructureDialog({ onClose }: { onClose: () => void }) {
                 </div>
                 {isExpanded && (
                   <div className="border-t">
-                    {catData.fields.map((f) => {
+                    {catData.fields.map((f, fIdx) => {
                       const fInactive = f.status === "Inactive";
                       return (
                         <div
                           key={f.name}
-                          className={`flex items-center gap-2 px-3 py-1.5 pl-9 border-b last:border-b-0 ${fInactive ? "opacity-50" : ""}`}
+                          className={`flex items-center gap-1 px-3 py-1.5 pl-7 border-b last:border-b-0 ${fInactive ? "opacity-50" : ""}`}
                           data-testid={`structure-field-${cat}-${f.name}`}
                         >
+                          <div className="flex flex-col mr-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-4 w-5 p-0"
+                              disabled={fIdx === 0 || reorderMut.isPending}
+                              onClick={() => moveField(cat, fIdx, fIdx - 1)}
+                              data-testid={`button-move-up-${f.name}`}
+                            >
+                              <ArrowUp className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-4 w-5 p-0"
+                              disabled={fIdx === catData.fields.length - 1 || reorderMut.isPending}
+                              onClick={() => moveField(cat, fIdx, fIdx + 1)}
+                              data-testid={`button-move-down-${f.name}`}
+                            >
+                              <ArrowDown className="w-3 h-3" />
+                            </Button>
+                          </div>
                           {renaming?.type === "field" && renaming.category === cat && renaming.field === f.name ? (
                             <div className="flex items-center gap-1 flex-1">
                               <Input
@@ -924,11 +962,15 @@ function ByCategoryView({
 
   const allFields = useMemo(() => {
     if (!selectedCategory) return [];
-    const fieldSet = new Set<string>();
+    const fieldMap = new Map<string, number>();
     for (const row of allData) {
-      if (row.category === selectedCategory) fieldSet.add(row.field);
+      if (row.category === selectedCategory && !fieldMap.has(row.field)) {
+        fieldMap.set(row.field, row.sortOrder ?? 0);
+      }
     }
-    return Array.from(fieldSet).sort();
+    return Array.from(fieldMap.entries())
+      .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
+      .map(([name]) => name);
   }, [allData, selectedCategory]);
 
   useEffect(() => {
