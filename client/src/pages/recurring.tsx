@@ -1284,6 +1284,16 @@ export default function RecurringPage() {
         </div>
       )}
 
+      {selectedIds.size > 0 && (
+        <div className="hidden md:flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-lg px-4 py-2 mb-2" data-testid="recurring-bulk-action-bar">
+          <span className="text-sm font-medium">{selectedIds.size} selected</span>
+          <Button size="sm" variant="outline" onClick={() => setBulkEditOpen(true)} data-testid="button-recurring-bulk-edit">
+            <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())} className="text-xs text-muted-foreground ml-auto">Clear selection</Button>
+        </div>
+      )}
+
       <Card className="hidden md:block">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -1415,16 +1425,6 @@ export default function RecurringPage() {
           )}
         </CardContent>
       </Card>
-
-      {selectedIds.size > 0 && (
-        <div className="hidden md:flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-lg px-4 py-2 mb-4" data-testid="recurring-bulk-action-bar">
-          <span className="text-sm font-medium">{selectedIds.size} selected</span>
-          <Button size="sm" variant="outline" onClick={() => setBulkEditOpen(true)} data-testid="button-recurring-bulk-edit">
-            <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())} className="text-xs text-muted-foreground ml-auto">Clear selection</Button>
-        </div>
-      )}
 
       <RecurringBulkEditDialog
         open={bulkEditOpen}
