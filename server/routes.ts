@@ -1580,20 +1580,21 @@ export async function registerRoutes(
   });
 
   app.get("/api/cabin-info/structure", requireAuth, async (_req, res) => {
-    const rows = await db.selectDistinct({
-      category: cabinInfo.category,
-      field: cabinInfo.field,
-      status: cabinInfo.status,
-      sortOrder: cabinInfo.sortOrder,
-    }).from(cabinInfo).orderBy(cabinInfo.category, cabinInfo.sortOrder, cabinInfo.field);
+    const rows = await db.execute(dsql`
+      SELECT DISTINCT ON (category, field) category, field, status, sort_order
+      FROM cabin_info
+      ORDER BY category, field, id
+    `);
+    const typed = (rows.rows || rows) as { category: string; field: string; status: string | null; sort_order: number | null }[];
     const structure: Record<string, { fields: { name: string; status: string; sortOrder: number }[]; status: string }> = {};
-    for (const r of rows) {
+    for (const r of typed) {
       if (!structure[r.category]) {
         structure[r.category] = { fields: [], status: "Active" };
       }
-      structure[r.category].fields.push({ name: r.field, status: r.status || "Active", sortOrder: r.sortOrder ?? 0 });
+      structure[r.category].fields.push({ name: r.field, status: r.status || "Active", sortOrder: r.sort_order ?? 0 });
     }
     for (const cat of Object.keys(structure)) {
+      structure[cat].fields.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
       const allInactive = structure[cat].fields.every((f) => f.status === "Inactive");
       if (allInactive && structure[cat].fields.length > 0) {
         structure[cat].status = "Inactive";

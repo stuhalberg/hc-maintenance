@@ -202,12 +202,37 @@ function ManageStructureDialog({ onClose }: { onClose: () => void }) {
     onError: () => toast({ title: "Error", description: "Failed to reorder fields", variant: "destructive" }),
   });
 
-  const moveField = (category: string, fromIndex: number, toIndex: number) => {
-    if (!structure) return;
+  const [fieldDragState, setFieldDragState] = useState<{ category: string; fromIndex: number } | null>(null);
+  const [fieldDragOverIndex, setFieldDragOverIndex] = useState<number | null>(null);
+
+  const handleFieldDragStart = (e: React.DragEvent, category: string, index: number) => {
+    setFieldDragState({ category, fromIndex: index });
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(index));
+  };
+
+  const handleFieldDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setFieldDragOverIndex(index);
+  };
+
+  const handleFieldDrop = (e: React.DragEvent, category: string, toIndex: number) => {
+    e.preventDefault();
+    if (!fieldDragState || fieldDragState.category !== category || !structure) return;
+    const fromIndex = fieldDragState.fromIndex;
+    setFieldDragState(null);
+    setFieldDragOverIndex(null);
+    if (fromIndex === toIndex) return;
     const fields = [...structure[category].fields];
     const [moved] = fields.splice(fromIndex, 1);
     fields.splice(toIndex, 0, moved);
     reorderMut.mutate({ category, fields: fields.map((f) => f.name) });
+  };
+
+  const handleFieldDragEnd = () => {
+    setFieldDragState(null);
+    setFieldDragOverIndex(null);
   };
 
   const toggleExpand = (cat: string) => {
@@ -398,34 +423,20 @@ function ManageStructureDialog({ onClose }: { onClose: () => void }) {
                   <div className="border-t">
                     {catData.fields.map((f, fIdx) => {
                       const fInactive = f.status === "Inactive";
+                      const isDragging = fieldDragState?.category === cat && fieldDragState.fromIndex === fIdx;
+                      const isDragOver = fieldDragState?.category === cat && fieldDragOverIndex === fIdx && fieldDragState.fromIndex !== fIdx;
                       return (
                         <div
                           key={f.name}
-                          className={`flex items-center gap-1 px-3 py-1.5 pl-7 border-b last:border-b-0 ${fInactive ? "opacity-50" : ""}`}
+                          draggable
+                          onDragStart={(e) => handleFieldDragStart(e, cat, fIdx)}
+                          onDragOver={(e) => handleFieldDragOver(e, fIdx)}
+                          onDrop={(e) => handleFieldDrop(e, cat, fIdx)}
+                          onDragEnd={handleFieldDragEnd}
+                          className={`flex items-center gap-1 px-3 py-1.5 pl-7 border-b last:border-b-0 transition-all duration-150 ${fInactive ? "opacity-50" : ""} ${isDragging ? "opacity-40" : ""} ${isDragOver ? "border-t-2 border-t-[#9a7352]" : ""}`}
                           data-testid={`structure-field-${cat}-${f.name}`}
                         >
-                          <div className="flex flex-col mr-1">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-4 w-5 p-0"
-                              disabled={fIdx === 0 || reorderMut.isPending}
-                              onClick={() => moveField(cat, fIdx, fIdx - 1)}
-                              data-testid={`button-move-up-${f.name}`}
-                            >
-                              <ArrowUp className="w-3 h-3" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-4 w-5 p-0"
-                              disabled={fIdx === catData.fields.length - 1 || reorderMut.isPending}
-                              onClick={() => moveField(cat, fIdx, fIdx + 1)}
-                              data-testid={`button-move-down-${f.name}`}
-                            >
-                              <ArrowDown className="w-3 h-3" />
-                            </Button>
-                          </div>
+                          <GripVertical className="w-3.5 h-3.5 text-muted-foreground/50 cursor-grab active:cursor-grabbing shrink-0 mr-1" />
                           {renaming?.type === "field" && renaming.category === cat && renaming.field === f.name ? (
                             <div className="flex items-center gap-1 flex-1">
                               <Input
