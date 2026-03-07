@@ -765,6 +765,79 @@ const RECURRING_COLUMNS: ColumnDef[] = [
   { key: "nextDue", label: "Next Due" },
 ];
 
+function RecurringBulkEditDialog({ open, onOpenChange, count, onSave, isPending }: {
+  open: boolean; onOpenChange: (o: boolean) => void; count: number;
+  onSave: (updates: Record<string, string>) => void; isPending: boolean;
+}) {
+  const UNCHANGED = "__unchanged__";
+  const [assignedTo, setAssignedTo] = useState(UNCHANGED);
+  const [priority, setPriority] = useState(UNCHANGED);
+  const [status, setStatus] = useState(UNCHANGED);
+  const { data: people = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/people"] });
+  const { data: priorities = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/priorities"] });
+  const { data: recurringStatuses = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/recurring-statuses"] });
+
+  useEffect(() => { if (open) { setAssignedTo(UNCHANGED); setPriority(UNCHANGED); setStatus(UNCHANGED); } }, [open]);
+
+  const hasChanges = assignedTo !== UNCHANGED || priority !== UNCHANGED || status !== UNCHANGED;
+  const handleSave = () => {
+    const updates: Record<string, string> = {};
+    if (assignedTo !== UNCHANGED) updates.assignedTo = assignedTo;
+    if (priority !== UNCHANGED) updates.priority = priority;
+    if (status !== UNCHANGED) updates.status = status;
+    onSave(updates);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md" data-testid="recurring-bulk-edit-dialog">
+        <div className="flex items-center justify-between mb-2">
+          <DialogHeader className="p-0"><DialogTitle>Edit {count} Item{count !== 1 ? "s" : ""}</DialogTitle></DialogHeader>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button size="sm" onClick={handleSave} disabled={!hasChanges || isPending} data-testid="button-recurring-bulk-save">
+              {isPending ? "Saving..." : `Update ${count}`}
+            </Button>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">Only fields you change will be updated.</p>
+        <div className="space-y-3">
+          <div>
+            <Label className="text-xs">Person</Label>
+            <Select value={assignedTo} onValueChange={setAssignedTo}>
+              <SelectTrigger className="h-8 text-xs" data-testid="recurring-bulk-select-assigned"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNCHANGED}>— No change —</SelectItem>
+                {people.map((p) => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Priority</Label>
+            <Select value={priority} onValueChange={setPriority}>
+              <SelectTrigger className="h-8 text-xs" data-testid="recurring-bulk-select-priority"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNCHANGED}>— No change —</SelectItem>
+                {priorities.map((p) => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Status</Label>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="h-8 text-xs" data-testid="recurring-bulk-select-status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNCHANGED}>— No change —</SelectItem>
+                {recurringStatuses.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function RecurringPage() {
   const colVis = useColumnVisibility("recurring-maintenance", RECURRING_COLUMNS);
   const colResize = useColumnResize("recurring-maintenance");
@@ -785,6 +858,8 @@ export default function RecurringPage() {
   const [runResults, setRunResults] = useState<{ totalActive: number; createdCount: number; skippedAlreadyOpenCount: number; skippedNotDueCount: number; created: { cabinId: string; cabinName: string; task: string }[] } | null>(null);
   const [page, setPage] = useState(1);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const pageSize = 50;
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -817,6 +892,17 @@ export default function RecurringPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: number) => apiRequest("DELETE", `/api/recurring-maintenance/${id}`),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/recurring-maintenance"] }); setDeleteId(null); toast({ title: "Task deleted" }); },
+  });
+
+  const bulkEditMutation = useMutation({
+    mutationFn: (data: { ids: number[]; updates: Record<string, string> }) => apiRequest("POST", "/api/recurring-maintenance/bulk-edit", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-maintenance"] });
+      toast({ title: `Updated ${selectedIds.size} item${selectedIds.size !== 1 ? "s" : ""}` });
+      setSelectedIds(new Set());
+      setBulkEditOpen(false);
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 
   const syncMutation = useMutation({
@@ -1083,6 +1169,22 @@ export default function RecurringPage() {
       </div>
 
       <div className="md:hidden space-y-2">
+        <div className="flex items-center gap-2 pb-1">
+          <Checkbox
+            checked={filtered.length > 0 && filtered.every((i) => selectedIds.has(i.id))}
+            onCheckedChange={(checked) => {
+              if (checked) setSelectedIds(new Set(filtered.map((i) => i.id)));
+              else setSelectedIds(new Set());
+            }}
+            data-testid="checkbox-select-all-recurring-mobile"
+          />
+          <span className="text-xs text-muted-foreground">{selectedIds.size} of {filtered.length} selected</span>
+          {selectedIds.size > 0 && (
+            <Button size="sm" variant="outline" className="h-6 text-xs ml-auto" onClick={() => setBulkEditOpen(true)} data-testid="button-recurring-mobile-bulk-edit">
+              <Pencil className="w-3 h-3 mr-1" /> Edit
+            </Button>
+          )}
+        </div>
         {filtered.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground text-sm" data-testid="text-no-recurring-mobile">No recurring tasks found</div>
         ) : filtered.map((item) => {
@@ -1090,8 +1192,19 @@ export default function RecurringPage() {
           const isOverdue = daysUntilDue !== null && daysUntilDue < 0;
           const isDueSoon = daysUntilDue !== null && daysUntilDue >= 0 && daysUntilDue <= 14;
           return (
+            <div key={item.id} className="flex items-start gap-2">
+              <Checkbox
+                checked={selectedIds.has(item.id)}
+                onCheckedChange={(checked) => {
+                  const next = new Set(selectedIds);
+                  if (checked) next.add(item.id); else next.delete(item.id);
+                  setSelectedIds(next);
+                }}
+                className="mt-3"
+                data-testid={`checkbox-recurring-mobile-${item.id}`}
+              />
+              <div className="flex-1 min-w-0">
             <MobileCard
-              key={item.id}
               testId={`card-recurring-${item.id}`}
               title={item.description}
               subtitle={cabinLookup[item.cabinId] || item.cabinId}
@@ -1156,9 +1269,20 @@ export default function RecurringPage() {
                 </DropdownMenu>
               }
             />
+              </div>
+            </div>
           );
         })}
       </div>
+
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 md:hidden flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-lg px-4 py-2 shadow-lg backdrop-blur-sm" data-testid="recurring-bulk-action-bar-mobile">
+          <span className="text-sm font-medium">{selectedIds.size} selected</span>
+          <Button size="sm" variant="outline" onClick={() => setBulkEditOpen(true)} data-testid="button-recurring-mobile-bulk-edit-fab">
+            <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+          </Button>
+        </div>
+      )}
 
       <Card className="hidden md:block">
         <CardContent className="p-0">
@@ -1166,6 +1290,18 @@ export default function RecurringPage() {
             <Table style={{ tableLayout: colResize.isDragging ? "fixed" : "auto" }}>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="text-xs" style={{ width: 32 }}>
+                    <Checkbox
+                      checked={paginatedItems.length > 0 && paginatedItems.every((i) => selectedIds.has(i.id))}
+                      onCheckedChange={(checked) => {
+                        const next = new Set(selectedIds);
+                        if (checked) paginatedItems.forEach((i) => next.add(i.id));
+                        else paginatedItems.forEach((i) => next.delete(i.id));
+                        setSelectedIds(next);
+                      }}
+                      data-testid="checkbox-select-all-recurring"
+                    />
+                  </TableHead>
                   <TableHead className="text-xs" style={{ width: 40 }}></TableHead>
                   {colVis.isVisible("cabinId") && <SortableHeader label="Cabin" sortKey="cabinId" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="cabinId" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("cabinId") }} />}
                   {colVis.isVisible("cabinName") && <SortableHeader label="Name" sortKey="cabinName" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="cabinName" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("cabinName") }} />}
@@ -1180,13 +1316,24 @@ export default function RecurringPage() {
               </TableHeader>
               <TableBody>
                 {paginatedItems.length === 0 ? (
-                  <TableRow><TableCell colSpan={colVis.visibleCount + 1} className="text-center py-10 text-muted-foreground text-xs">No recurring tasks found</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={colVis.visibleCount + 2} className="text-center py-10 text-muted-foreground text-xs">No recurring tasks found</TableCell></TableRow>
                 ) : paginatedItems.map((item) => {
                   const daysUntilDue = getDaysUntilDue(item);
                   const isOverdue = daysUntilDue !== null && daysUntilDue < 0;
                   const isDueSoon = daysUntilDue !== null && daysUntilDue >= 0 && daysUntilDue <= 14;
                   return (
-                    <TableRow key={item.id} data-testid={`row-recurring-${item.id}`}>
+                    <TableRow key={item.id} data-testid={`row-recurring-${item.id}`} className={selectedIds.has(item.id) ? "bg-primary/5" : ""}>
+                      <TableCell className="py-1.5">
+                        <Checkbox
+                          checked={selectedIds.has(item.id)}
+                          onCheckedChange={(checked) => {
+                            const next = new Set(selectedIds);
+                            if (checked) next.add(item.id); else next.delete(item.id);
+                            setSelectedIds(next);
+                          }}
+                          data-testid={`checkbox-recurring-${item.id}`}
+                        />
+                      </TableCell>
                       <TableCell className="py-1.5">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -1268,6 +1415,24 @@ export default function RecurringPage() {
           )}
         </CardContent>
       </Card>
+
+      {selectedIds.size > 0 && (
+        <div className="hidden md:flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-lg px-4 py-2 mb-4" data-testid="recurring-bulk-action-bar">
+          <span className="text-sm font-medium">{selectedIds.size} selected</span>
+          <Button size="sm" variant="outline" onClick={() => setBulkEditOpen(true)} data-testid="button-recurring-bulk-edit">
+            <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())} className="text-xs text-muted-foreground ml-auto">Clear selection</Button>
+        </div>
+      )}
+
+      <RecurringBulkEditDialog
+        open={bulkEditOpen}
+        onOpenChange={setBulkEditOpen}
+        count={selectedIds.size}
+        onSave={(updates) => bulkEditMutation.mutate({ ids: Array.from(selectedIds), updates })}
+        isPending={bulkEditMutation.isPending}
+      />
 
       <AddRecurringDialog open={dialogOpen} onClose={() => { setDialogOpen(false); setEditItem(null); }} editItem={editItem} isAdmin={isAdmin} />
 

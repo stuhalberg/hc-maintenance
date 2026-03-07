@@ -713,6 +713,24 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.post("/api/recurring-maintenance/bulk-edit", async (req, res) => {
+    const { ids, updates } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ message: "No IDs provided" });
+    const allowedFields = ["assignedTo", "priority", "status"];
+    const safeUpdates: Record<string, string> = {};
+    for (const key of allowedFields) {
+      if (updates[key] !== undefined) safeUpdates[key] = updates[key];
+    }
+    if (Object.keys(safeUpdates).length === 0) return res.status(400).json({ message: "No valid updates" });
+    let updatedCount = 0;
+    for (const id of ids) {
+      const result = await storage.updateRecurringMaintenance(id, safeUpdates);
+      if (result) updatedCount++;
+    }
+    audit(req.session?.userEmail || "unknown", `Bulk edited ${updatedCount} recurring maintenance items: ${Object.keys(safeUpdates).join(", ")}`);
+    res.json({ updatedCount });
+  });
+
   // === VALIDATION: RECURRING TASKS ===
   app.get("/api/validation/recurring-tasks", async (_req, res) => {
     const items = await storage.getRecurringTasks();
