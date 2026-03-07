@@ -438,7 +438,14 @@ export default function WeeklyViewPage() {
   const isActualUser = actualRole === "User";
   const isAdmin = actualRole === "Administrator";
 
-  const [viewAs, setViewAs] = useState<string>(isActualUser ? (EMAIL_TO_PERSON[actualEmail] || "admin") : "admin");
+  const [viewAs, setViewAs] = useState<string>("admin");
+  const viewAsInitialized = useRef(false);
+  useEffect(() => {
+    if (!viewAsInitialized.current && isActualUser && actualEmail) {
+      viewAsInitialized.current = true;
+      setViewAs(EMAIL_TO_PERSON[actualEmail] || "admin");
+    }
+  }, [isActualUser, actualEmail]);
 
   const effectivePersonFilter = useMemo(() => {
     if (viewAs !== "admin") {
