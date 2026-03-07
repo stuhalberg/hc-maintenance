@@ -790,15 +790,15 @@ function RecurringBulkEditDialog({ open, onOpenChange, count, onSave, isPending 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" data-testid="recurring-bulk-edit-dialog">
-        <DialogHeader>
-          <DialogTitle>Edit {count} Item{count !== 1 ? "s" : ""}</DialogTitle>
-        </DialogHeader>
-        <div className="flex items-center justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button size="sm" onClick={handleSave} disabled={!hasChanges || isPending} data-testid="button-recurring-bulk-save">
-            {isPending ? "Saving..." : `Update ${count}`}
-          </Button>
+      <DialogContent className="max-w-md [&>button.absolute]:hidden" data-testid="recurring-bulk-edit-dialog">
+        <div className="flex items-center justify-between">
+          <DialogHeader className="p-0"><DialogTitle>Edit {count} Item{count !== 1 ? "s" : ""}</DialogTitle></DialogHeader>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button size="sm" onClick={handleSave} disabled={!hasChanges || isPending} data-testid="button-recurring-bulk-save">
+              {isPending ? "Saving..." : `Update ${count}`}
+            </Button>
+          </div>
         </div>
         <p className="text-xs text-muted-foreground">Only fields you change will be updated.</p>
         <div className="space-y-3">
