@@ -230,3 +230,46 @@ export const policySections = pgTable("policy_sections", {
 export const insertPolicySectionSchema = createInsertSchema(policySections).omit({ id: true });
 export type PolicySection = typeof policySections.$inferSelect;
 export type InsertPolicySection = z.infer<typeof insertPolicySectionSchema>;
+
+export const deepCleans = pgTable("deep_cleans", {
+  id: serial("id").primaryKey(),
+  cabinId: text("cabin_id").notNull(),
+  cabinName: text("cabin_name").notNull(),
+  address: text("address").notNull(),
+  bedrooms: integer("bedrooms").notNull().default(0),
+  glassRailing: text("glass_railing").default("N"),
+  minimumNights: integer("minimum_nights").default(2),
+  deepCleanStatus: text("deep_clean_status").default("Not Scheduled"),
+  lastDeepCleanStart: text("last_deep_clean_start"),
+  lastDeepCleanEnd: text("last_deep_clean_end"),
+  approxNext: text("approx_next"),
+  nextDeepCleanStart: text("next_deep_clean_start"),
+  nextDeepCleanEnd: text("next_deep_clean_end"),
+  hotTubWashStatus: text("hot_tub_wash_status").default("Not Scheduled"),
+  lastHotTubWash: text("last_hot_tub_wash"),
+  nextHotTubWash: text("next_hot_tub_wash"),
+  windowCleanStatus: text("window_clean_status").default("Not Scheduled"),
+  lastWindowClean: text("last_window_clean"),
+  nextWindowClean: text("next_window_clean"),
+});
+
+export const insertDeepCleanSchema = createInsertSchema(deepCleans).omit({ id: true });
+export type DeepClean = typeof deepCleans.$inferSelect;
+export type InsertDeepClean = z.infer<typeof insertDeepCleanSchema>;
+
+export const completedCleans = pgTable("completed_cleans", {
+  id: serial("id").primaryKey(),
+  deepCleanId: integer("deep_clean_id").notNull(),
+  cabinId: text("cabin_id").notNull(),
+  cabinName: text("cabin_name").notNull(),
+  cleanType: text("clean_type").notNull(),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  notes: text("notes"),
+  completedAt: text("completed_at").notNull(),
+  completedBy: text("completed_by").notNull(),
+});
+
+export const insertCompletedCleanSchema = createInsertSchema(completedCleans).omit({ id: true });
+export type CompletedClean = typeof completedCleans.$inferSelect;
+export type InsertCompletedClean = z.infer<typeof insertCompletedCleanSchema>;

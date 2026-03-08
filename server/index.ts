@@ -7,7 +7,11 @@ import { seedDatabase } from "./seed";
 import { processEmailTrigger, type TriggerData } from "./email-notifications";
 import { storage } from "./storage";
 import { db } from "./db";
-import { policySections } from "@shared/schema";
+import { policySections, deepCleans, cabins } from "@shared/schema";
+import { createRequire } from "module";
+const require2 = createRequire(import.meta.url);
+const XLSX = require2("xlsx");
+import path from "path";
 
 const app = express();
 const httpServer = createServer(app);
@@ -123,7 +127,13 @@ app.use((req, res, next) => {
       await seedPolicySections();
       log("Policy sections re-seeded with JSON blocks");
     }
-    log("Startup migrations complete (Order→Need to Order, taskList removal, cabin_info sort_order, policy_sections)");
+    const dcCount = await db.execute(sql`SELECT COUNT(*) as cnt FROM deep_cleans`);
+    const dcNum = parseInt(String((dcCount as any).rows?.[0]?.cnt ?? (dcCount as any)[0]?.cnt ?? "0"));
+    if (dcNum === 0) {
+      await seedDeepCleans();
+      log("Deep cleans seeded from Excel");
+    }
+    log("Startup migrations complete (Order→Need to Order, taskList removal, cabin_info sort_order, policy_sections, deep_cleans)");
   } catch (err) {
     console.error("Startup migration error:", err);
   }
@@ -168,6 +178,61 @@ async function seedPolicySections() {
     await db.insert(policySections).values({
       ...section,
       content: JSON.stringify(section.content),
+    });
+  }
+}
+
+async function seedDeepCleans() {
+  const wb = XLSX.readFile(path.join(process.cwd(), "attached_assets", "deep_cleans_1772937384186.xlsx"));
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws) as Record<string, any>[];
+
+  const allCabins = await db.select().from(cabins);
+  const cabinMap = new Map<string, typeof allCabins[0]>();
+  for (const c of allCabins) {
+    cabinMap.set(c.name.trim().toLowerCase(), c);
+  }
+
+  function excelDate(serial: any): string | null {
+    if (serial == null || serial === "") return null;
+    const n = Number(serial);
+    if (isNaN(n)) return null;
+    const d = new Date((n - 25569) * 86400000);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function addDays(dateStr: string | null, days: number): string | null {
+    if (!dateStr) return null;
+    const d = new Date(dateStr);
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  for (const row of rows) {
+    const name = String(row["Cabin Name"] || "").trim();
+    const cabin = cabinMap.get(name.toLowerCase());
+    const cabinId = cabin?.unitId || "";
+    const lastEnd = excelDate(row["Last Deep Clean End"]);
+
+    await db.insert(deepCleans).values({
+      cabinId,
+      cabinName: name,
+      address: String(row["Address"] || ""),
+      bedrooms: Number(row["Beds"]) || 0,
+      glassRailing: String(row["Glass Railing"] || "N"),
+      minimumNights: Number(row["Minimum Nights"]) || 2,
+      deepCleanStatus: String(row["Deep Clean Status"] || "Not Scheduled"),
+      lastDeepCleanStart: excelDate(row["Last Deep Clean Start"]),
+      lastDeepCleanEnd: lastEnd,
+      approxNext: lastEnd ? addDays(lastEnd, 180) : excelDate(row["Approx Next"]),
+      nextDeepCleanStart: excelDate(row["Next Deep Clean Start"]),
+      nextDeepCleanEnd: excelDate(row["Next Deep Clean End"]),
+      hotTubWashStatus: String(row["Hot Tub Wash Status"] || "Not Scheduled"),
+      lastHotTubWash: excelDate(row["Last Hot Tub Wash"]),
+      nextHotTubWash: excelDate(row["Next Hot Tub Wash"]),
+      windowCleanStatus: String(row["Window Clean Status"] || "Not Scheduled"),
+      lastWindowClean: excelDate(row["Last Window Clean"]),
+      nextWindowClean: excelDate(row["Next Window Clean"]),
     });
   }
 }

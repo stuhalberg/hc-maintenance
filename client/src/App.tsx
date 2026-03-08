@@ -27,6 +27,7 @@ import LoginPage from "@/pages/login";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import GuestFeedbackPage from "@/pages/guest-feedback";
 import PoliciesPage from "@/pages/policies";
+import DeepCleaningPage from "@/pages/deep-cleaning";
 
 const pageTitles: Record<string, string> = {
   "/": "Maintenance Log",
@@ -45,6 +46,7 @@ const pageTitles: Record<string, string> = {
   "/app-docs": "App Documentation",
   "/ai-assistant": "HeavenChat",
   "/cabin-info": "Cabin Info",
+  "/deep-cleaning": "Deep Cleaning",
   "/policies": "Policies & Procedures",
 };
 
@@ -83,6 +85,7 @@ function Router({ userRole }: { userRole: string }) {
       <Route path="/weekly" component={WeeklyViewPage} />
       {isAdmin && <Route path="/validation" component={DataValidationPage} />}
       <Route path="/cabin-info" component={CabinInfoPage} />
+      {(isAdmin || isSuperUser) && <Route path="/deep-cleaning" component={DeepCleaningPage} />}
       {(isAdmin || isSuperUser) && <Route path="/bookings" component={BookingsPage} />}
       {(isAdmin || isSuperUser) && <Route path="/reservation-grid" component={BookingCalendarPage} />}
       {isAdmin && <Route path="/email-notifications" component={EmailNotificationsPage} />}

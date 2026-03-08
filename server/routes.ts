@@ -2,8 +2,8 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
-import { and, eq, ne, lte, gte, sql as dsql } from "drizzle-orm";
-import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins, maintenancePhotos, policySections } from "@shared/schema";
+import { and, eq, ne, lte, gte, desc, sql as dsql } from "drizzle-orm";
+import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins, maintenancePhotos, policySections, deepCleans, completedCleans } from "@shared/schema";
 import { processEmailTrigger, logDataFromMaintenanceLogWithPhotos } from "./email-notifications";
 import { testEmailConnection } from "./email";
 import multer from "multer";
@@ -2401,6 +2401,100 @@ INSTRUCTIONS:
     if (!updated) return res.status(404).json({ message: "Section not found" });
     audit(req.session?.userEmail || "unknown", `Updated policy section: ${updated.title}`);
     res.json(updated);
+  });
+
+  app.get("/api/deep-cleans", requireAdminOrSuperUser, async (_req, res) => {
+    const rows = await db.select().from(deepCleans).orderBy(deepCleans.cabinName);
+    res.json(rows);
+  });
+
+  app.patch("/api/deep-cleans/:id", requireAdminOrSuperUser, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const allowed = [
+      "deepCleanStatus", "lastDeepCleanStart", "lastDeepCleanEnd", "nextDeepCleanStart", "nextDeepCleanEnd",
+      "hotTubWashStatus", "lastHotTubWash", "nextHotTubWash",
+      "windowCleanStatus", "lastWindowClean", "nextWindowClean",
+    ];
+    const updates: Record<string, any> = {};
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: "No valid fields to update" });
+    }
+    if (updates.lastDeepCleanEnd) {
+      const d = new Date(updates.lastDeepCleanEnd);
+      d.setDate(d.getDate() + 180);
+      updates.approxNext = d.toISOString().slice(0, 10);
+    }
+    const [updated] = await db.update(deepCleans).set(updates).where(eq(deepCleans.id, id)).returning();
+    if (!updated) return res.status(404).json({ message: "Not found" });
+    audit(req.session?.userEmail || "unknown", `Updated deep clean record for ${updated.cabinName}`);
+    res.json(updated);
+  });
+
+  app.post("/api/deep-cleans/:id/complete", requireAdminOrSuperUser, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const { cleanType, startDate, endDate, notes } = req.body;
+    if (!cleanType || !["Deep Clean", "Hot Tub Wash", "Window Clean"].includes(cleanType)) {
+      return res.status(400).json({ message: "cleanType must be Deep Clean, Hot Tub Wash, or Window Clean" });
+    }
+    const [record] = await db.select().from(deepCleans).where(eq(deepCleans.id, id));
+    if (!record) return res.status(404).json({ message: "Not found" });
+
+    const now = new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" }).replace(" ", "T");
+    const completedBy = req.session?.userEmail || "unknown";
+
+    const [completed] = await db.insert(completedCleans).values({
+      deepCleanId: id,
+      cabinId: record.cabinId,
+      cabinName: record.cabinName,
+      cleanType,
+      startDate: startDate || null,
+      endDate: endDate || null,
+      notes: notes || null,
+      completedAt: now,
+      completedBy,
+    }).returning();
+
+    const dcUpdates: Record<string, any> = {};
+    if (cleanType === "Deep Clean") {
+      dcUpdates.lastDeepCleanStart = startDate || null;
+      dcUpdates.lastDeepCleanEnd = endDate || null;
+      dcUpdates.nextDeepCleanStart = null;
+      dcUpdates.nextDeepCleanEnd = null;
+      dcUpdates.deepCleanStatus = "Not Scheduled";
+      if (endDate) {
+        const d = new Date(endDate);
+        d.setDate(d.getDate() + 180);
+        dcUpdates.approxNext = d.toISOString().slice(0, 10);
+      }
+    } else if (cleanType === "Hot Tub Wash") {
+      dcUpdates.lastHotTubWash = endDate || null;
+      dcUpdates.nextHotTubWash = null;
+      dcUpdates.hotTubWashStatus = "Not Scheduled";
+    } else if (cleanType === "Window Clean") {
+      dcUpdates.lastWindowClean = endDate || null;
+      dcUpdates.nextWindowClean = null;
+      dcUpdates.windowCleanStatus = "Not Scheduled";
+    }
+
+    await db.update(deepCleans).set(dcUpdates).where(eq(deepCleans.id, id));
+    audit(completedBy, `Completed ${cleanType} for ${record.cabinName}`);
+    res.json(completed);
+  });
+
+  app.get("/api/completed-cleans", requireAdminOrSuperUser, async (_req, res) => {
+    const rows = await db.select().from(completedCleans).orderBy(desc(completedCleans.completedAt));
+    res.json(rows);
+  });
+
+  app.delete("/api/completed-cleans/:id", requireAdminOrSuperUser, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const [deleted] = await db.delete(completedCleans).where(eq(completedCleans.id, id)).returning();
+    if (!deleted) return res.status(404).json({ message: "Not found" });
+    audit(req.session?.userEmail || "unknown", `Deleted completed clean record for ${deleted.cabinName}`);
+    res.json({ success: true });
   });
 
   return httpServer;

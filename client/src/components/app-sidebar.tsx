@@ -32,6 +32,7 @@ import {
   Mail,
   Building2,
   ClipboardList,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,6 +65,7 @@ const allNavItems = [
   { title: "Bookings", url: "/bookings", icon: FileSpreadsheet, adminOnly: true },
   { title: "Reservation Grid", url: "/reservation-grid", icon: CalendarRange, adminOnly: true },
   { title: "Cabin Info", url: "/cabin-info", icon: Building2, adminOnly: false },
+  { title: "Deep Cleaning", url: "/deep-cleaning", icon: Sparkles, adminOnly: true },
   { title: "HeavenChat", url: "/ai-assistant", icon: Bot, adminOnly: true },
 ];
 
@@ -134,7 +136,7 @@ export function AppSidebar({ onLogout, userRole }: AppSidebarProps) {
     : isAdmin
       ? allNavItems
       : isSuperUser
-        ? allNavItems.filter((item) => !item.adminOnly || item.url === "/bookings" || item.url === "/reservation-grid" || item.url === "/cabin-info" || item.url === "/ai-assistant")
+        ? allNavItems.filter((item) => !item.adminOnly || item.url === "/bookings" || item.url === "/reservation-grid" || item.url === "/cabin-info" || item.url === "/deep-cleaning" || item.url === "/ai-assistant")
         : allNavItems.filter((item) => !item.adminOnly);
 
   return (
