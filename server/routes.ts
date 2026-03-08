@@ -1169,16 +1169,20 @@ export async function registerRoutes(
   app.get("/api/weekly-tasks", async (req, res) => {
     try {
       const numDays = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 365);
-      const today = new Date();
+      const now = new Date();
+      const todayStart = new Date(now.toLocaleDateString("en-CA", { timeZone: "America/New_York" }) + "T12:00:00");
       const dates: string[] = [];
       for (let i = 0; i < numDays; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
+        const d = new Date(todayStart);
+        d.setDate(todayStart.getDate() + i);
         dates.push(d.toISOString().split("T")[0]);
       }
 
       const windowStart = dates[0];
       const windowEnd = dates[dates.length - 1];
+      const dayBeforeStart = new Date(windowStart + "T12:00:00");
+      dayBeforeStart.setDate(dayBeforeStart.getDate() - 1);
+      const queryStart = dayBeforeStart.toISOString().split("T")[0];
 
       const [allCabins, relevantBookings, allLogs] = await Promise.all([
         storage.getCabins(),
@@ -1192,7 +1196,7 @@ export async function registerRoutes(
         }).from(bookings).where(
           and(
             lte(bookings.firstNight, windowEnd),
-            gte(bookings.lastNight, windowStart),
+            gte(bookings.lastNight, queryStart),
           )
         ),
         storage.getMaintenanceLogs(),
