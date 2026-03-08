@@ -210,7 +210,7 @@ export default function DeepCleaningPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Brush className="h-6 w-6 text-[hsl(28,31%,46%)]" />
-          <h1 className="text-xl font-bold text-foreground" data-testid="page-title">Deep Cleaning</h1>
+          <h1 className="text-xl font-bold text-foreground" data-testid="page-title">Deep Cleans</h1>
           <Badge variant="secondary" className="text-xs" data-testid="cabin-count">{deepCleans.length} cabins</Badge>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">

@@ -46,7 +46,7 @@ const pageTitles: Record<string, string> = {
   "/app-docs": "App Documentation",
   "/ai-assistant": "HeavenChat",
   "/cabin-info": "Cabin Info",
-  "/deep-cleaning": "Deep Cleaning",
+  "/deep-cleaning": "Deep Cleans",
   "/policies": "Policies & Procedures",
 };
 
