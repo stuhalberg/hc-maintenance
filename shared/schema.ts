@@ -215,3 +215,18 @@ export type InsertGuestFeedback = z.infer<typeof insertGuestFeedbackSchema>;
 export const insertCabinInfoSchema = createInsertSchema(cabinInfo).omit({ id: true });
 export type CabinInfo = typeof cabinInfo.$inferSelect;
 export type InsertCabinInfo = z.infer<typeof insertCabinInfoSchema>;
+
+export const policySections = pgTable("policy_sections", {
+  id: serial("id").primaryKey(),
+  slug: varchar("slug", { length: 100 }).notNull().unique(),
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  content: text("content").notNull().default(""),
+  sortOrder: integer("sort_order").default(0),
+  updatedAt: text("updated_at"),
+  updatedBy: text("updated_by"),
+});
+
+export const insertPolicySectionSchema = createInsertSchema(policySections).omit({ id: true });
+export type PolicySection = typeof policySections.$inferSelect;
+export type InsertPolicySection = z.infer<typeof insertPolicySectionSchema>;

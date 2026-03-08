@@ -26,6 +26,7 @@ import CabinInfoPage from "@/pages/cabin-info";
 import LoginPage from "@/pages/login";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import GuestFeedbackPage from "@/pages/guest-feedback";
+import PoliciesPage from "@/pages/policies";
 
 const pageTitles: Record<string, string> = {
   "/": "Maintenance Log",
@@ -44,6 +45,7 @@ const pageTitles: Record<string, string> = {
   "/app-docs": "App Documentation",
   "/ai-assistant": "HeavenChat",
   "/cabin-info": "Cabin Info",
+  "/policies": "Policies & Procedures",
 };
 
 function UserRedirect() {
@@ -64,6 +66,7 @@ function Router({ userRole }: { userRole: string }) {
         <Route path="/user-admin" component={UserAdminPage} />
         <Route path="/app-docs" component={AppDocumentationPage} />
         <Route path="/cabin-info" component={CabinInfoPage} />
+        <Route path="/policies" component={PoliciesPage} />
         <Route component={UserRedirect} />
       </Switch>
     );
@@ -86,6 +89,7 @@ function Router({ userRole }: { userRole: string }) {
       {isAdmin && <Route path="/audit-logs" component={AuditLogsPage} />}
       <Route path="/user-admin" component={UserAdminPage} />
       <Route path="/app-docs" component={AppDocumentationPage} />
+      <Route path="/policies" component={PoliciesPage} />
       {(isAdmin || isSuperUser) && <Route path="/ai-assistant" component={AIAssistantPage} />}
       <Route component={NotFound} />
     </Switch>

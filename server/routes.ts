@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { and, eq, ne, lte, gte, sql as dsql } from "drizzle-orm";
-import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins, maintenancePhotos } from "@shared/schema";
+import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins, maintenancePhotos, policySections } from "@shared/schema";
 import { processEmailTrigger, logDataFromMaintenanceLogWithPhotos } from "./email-notifications";
 import { testEmailConnection } from "./email";
 import multer from "multer";
@@ -13,6 +13,7 @@ import type { InsertBooking } from "@shared/schema";
 import { parseRecurrencePattern, getNextDueDate } from "@shared/recurrence";
 import "express-session";
 import fs from "fs";
+import sanitizeHtml from "sanitize-html";
 import path from "path";
 import OpenAI from "openai";
 
@@ -2363,6 +2364,42 @@ INSTRUCTIONS:
   app.post("/api/email-rules/test-connection", requireAdmin, async (_req, res) => {
     const result = await testEmailConnection();
     res.json(result);
+  });
+
+  app.get("/api/policies", requireAuth, async (_req, res) => {
+    const sections = await db.select().from(policySections).orderBy(policySections.sortOrder);
+    res.json(sections);
+  });
+
+  app.patch("/api/policies/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const { content } = req.body;
+    if (typeof content !== "string") {
+      return res.status(400).json({ message: "content is required" });
+    }
+    const sanitized = sanitizeHtml(content, {
+      allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+        "h1", "h2", "h3", "h4", "h5", "h6", "img", "span", "div", "section",
+      ]),
+      allowedAttributes: {
+        ...sanitizeHtml.defaults.allowedAttributes,
+        "*": ["class", "id", "style"],
+        a: ["href", "target", "rel"],
+        img: ["src", "alt", "width", "height"],
+      },
+      allowedClasses: {
+        "*": true as any,
+      },
+    });
+    const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+    const updatedBy = req.session?.userEmail || "unknown";
+    const [updated] = await db.update(policySections)
+      .set({ content: sanitized, updatedAt: now, updatedBy })
+      .where(eq(policySections.id, id))
+      .returning();
+    if (!updated) return res.status(404).json({ message: "Section not found" });
+    audit(req.session?.userEmail || "unknown", `Updated policy section: ${updated.title}`);
+    res.json(updated);
   });
 
   return httpServer;
