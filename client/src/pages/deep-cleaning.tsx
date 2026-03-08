@@ -620,6 +620,10 @@ export default function DeepCleaningPage() {
                 <Label className="text-[11px] text-muted-foreground">Completion Date</Label>
                 <Input type="date" className="h-8 text-xs" value={completeForm.hotTubWash.endDate} onChange={e => setCompleteForm(f => ({ ...f, hotTubWash: { ...f.hotTubWash, endDate: e.target.value } }))} data-testid="input-complete-ht-end" />
               </div>
+              <div className="invisible">
+                <Label className="text-[11px]">&nbsp;</Label>
+                <Input type="date" className="h-8 text-xs" disabled tabIndex={-1} aria-hidden="true" />
+              </div>
               <div>
                 <Label className="text-[11px] text-muted-foreground">Notes</Label>
                 <Textarea className="text-xs resize-none" rows={2} value={completeForm.hotTubWash.notes} onChange={e => setCompleteForm(f => ({ ...f, hotTubWash: { ...f.hotTubWash, notes: e.target.value } }))} data-testid="input-complete-ht-notes" />
@@ -633,6 +637,10 @@ export default function DeepCleaningPage() {
               <div>
                 <Label className="text-[11px] text-muted-foreground">Completion Date</Label>
                 <Input type="date" className="h-8 text-xs" value={completeForm.windowClean.endDate} onChange={e => setCompleteForm(f => ({ ...f, windowClean: { ...f.windowClean, endDate: e.target.value } }))} data-testid="input-complete-wc-end" />
+              </div>
+              <div className="invisible">
+                <Label className="text-[11px]">&nbsp;</Label>
+                <Input type="date" className="h-8 text-xs" disabled tabIndex={-1} aria-hidden="true" />
               </div>
               <div>
                 <Label className="text-[11px] text-muted-foreground">Notes</Label>
