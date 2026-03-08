@@ -26,10 +26,11 @@ import {
   FileText,
   Plus,
   Trash2,
-  GripVertical,
   Info,
   AlertTriangle,
   AlertCircle,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 
 type Block =
@@ -181,11 +182,19 @@ function BlockEditor({
   index,
   onChange,
   onRemove,
+  onMoveUp,
+  onMoveDown,
+  isFirst,
+  isLast,
 }: {
   block: Block;
   index: number;
   onChange: (updated: Block) => void;
   onRemove: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  isFirst: boolean;
+  isLast: boolean;
 }) {
   const blockLabel = {
     paragraph: "Paragraph",
@@ -202,7 +211,28 @@ function BlockEditor({
     <Card className="p-4 border-dashed" data-testid={`block-editor-${index}`}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <GripVertical className="w-4 h-4 text-muted-foreground/40" />
+          <div className="flex flex-col gap-0.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onMoveUp}
+              disabled={isFirst}
+              className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground disabled:opacity-20"
+              data-testid={`button-move-up-${index}`}
+            >
+              <ArrowUp className="w-3 h-3" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onMoveDown}
+              disabled={isLast}
+              className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground disabled:opacity-20"
+              data-testid={`button-move-down-${index}`}
+            >
+              <ArrowDown className="w-3 h-3" />
+            </Button>
+          </div>
           <Badge variant="outline" className="text-[10px]">{blockLabel}</Badge>
         </div>
         <Button variant="ghost" size="sm" onClick={onRemove} className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500" data-testid={`button-remove-block-${index}`}>
@@ -497,8 +527,13 @@ export default function PoliciesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editBlocks, setEditBlocks] = useState<Block[]>([]);
+  const [editTitle, setEditTitle] = useState("");
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
+  const [showAddSection, setShowAddSection] = useState(false);
+  const [newSectionTitle, setNewSectionTitle] = useState("");
+  const [newSectionCategory, setNewSectionCategory] = useState("Operations");
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -507,8 +542,10 @@ export default function PoliciesPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, content }: { id: number; content: Block[] }) => {
-      const res = await apiRequest("PATCH", `/api/policies/${id}`, { content });
+    mutationFn: async ({ id, content, title }: { id: number; content: Block[]; title?: string }) => {
+      const payload: Record<string, any> = { content };
+      if (title !== undefined) payload.title = title;
+      const res = await apiRequest("PATCH", `/api/policies/${id}`, payload);
       return res.json();
     },
     onSuccess: () => {
@@ -518,6 +555,39 @@ export default function PoliciesPage() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to save changes.", variant: "destructive" });
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async ({ title, category }: { title: string; category: string }) => {
+      const res = await apiRequest("POST", "/api/policies", { title, category });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/policies"] });
+      setShowAddSection(false);
+      setNewSectionTitle("");
+      setNewSectionCategory("Operations");
+      toast({ title: "Section created", description: "New policy section added." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create section.", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("DELETE", `/api/policies/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/policies"] });
+      setEditingId(null);
+      setDeleteConfirmId(null);
+      toast({ title: "Section deleted", description: "Policy section removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete section.", variant: "destructive" });
     },
   });
 
@@ -577,12 +647,19 @@ export default function PoliciesPage() {
   const handleEdit = useCallback((section: PolicySection) => {
     setEditingId(section.id);
     setEditBlocks(parseBlocks(section.content));
+    setEditTitle(section.title);
   }, []);
 
   const handleSave = useCallback(() => {
     if (editingId === null) return;
-    updateMutation.mutate({ id: editingId, content: editBlocks });
-  }, [editingId, editBlocks, updateMutation]);
+    const section = sections.find((s) => s.id === editingId);
+    const titleChanged = section && editTitle.trim() && editTitle.trim() !== section.title;
+    updateMutation.mutate({
+      id: editingId,
+      content: editBlocks,
+      title: titleChanged ? editTitle.trim() : undefined,
+    });
+  }, [editingId, editBlocks, editTitle, sections, updateMutation]);
 
   const updateBlock = useCallback((index: number, updated: Block) => {
     setEditBlocks((prev) => prev.map((b, i) => (i === index ? updated : b)));
@@ -594,6 +671,16 @@ export default function PoliciesPage() {
 
   const addBlock = useCallback((block: Block) => {
     setEditBlocks((prev) => [...prev, block]);
+  }, []);
+
+  const moveBlock = useCallback((fromIndex: number, direction: "up" | "down") => {
+    setEditBlocks((prev) => {
+      const toIndex = direction === "up" ? fromIndex - 1 : fromIndex + 1;
+      if (toIndex < 0 || toIndex >= prev.length) return prev;
+      const next = [...prev];
+      [next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
+      return next;
+    });
   }, []);
 
   if (isLoading) {
@@ -728,6 +815,64 @@ export default function PoliciesPage() {
             </p>
           </div>
 
+          {isAdmin && (
+            <div className="mb-8">
+              {showAddSection ? (
+                <Card className="p-4 border-dashed" data-testid="form-add-section">
+                  <div className="text-sm font-medium mb-3">New Policy Section</div>
+                  <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                    <Input
+                      placeholder="Section title..."
+                      value={newSectionTitle}
+                      onChange={(e) => setNewSectionTitle(e.target.value)}
+                      className="flex-1 text-sm"
+                      data-testid="input-new-section-title"
+                    />
+                    <Select value={newSectionCategory} onValueChange={setNewSectionCategory}>
+                      <SelectTrigger className="w-44" data-testid="select-new-section-category">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CATEGORY_ORDER.map((cat) => (
+                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        if (newSectionTitle.trim()) {
+                          createMutation.mutate({ title: newSectionTitle.trim(), category: newSectionCategory });
+                        }
+                      }}
+                      disabled={!newSectionTitle.trim() || createMutation.isPending}
+                      data-testid="button-create-section"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
+                      {createMutation.isPending ? "Creating..." : "Create Section"}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => { setShowAddSection(false); setNewSectionTitle(""); }} data-testid="button-cancel-add-section">
+                      Cancel
+                    </Button>
+                  </div>
+                </Card>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAddSection(true)}
+                  className="border-dashed text-muted-foreground"
+                  data-testid="button-add-section"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  Add Section
+                </Button>
+              )}
+            </div>
+          )}
+
           {CATEGORY_ORDER.map((cat) => {
             const items = (grouped[cat] || []).filter((s) => filteredSlugs.has(s.slug) || !searchQuery);
             if (items.length === 0) return null;
@@ -746,10 +891,22 @@ export default function PoliciesPage() {
                       data-testid={`section-${section.slug}`}
                     >
                       <div className="flex items-start justify-between gap-3 mb-5">
-                        <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground">
-                          <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
-                          {section.title}
-                        </h2>
+                        {isEditing ? (
+                          <div className="flex items-center gap-3 flex-1">
+                            <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
+                            <Input
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              className="text-xl md:text-[22px] font-serif h-auto py-1 border-dashed"
+                              data-testid={`input-section-title-${section.slug}`}
+                            />
+                          </div>
+                        ) : (
+                          <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground">
+                            <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
+                            {section.title}
+                          </h2>
+                        )}
                         {isAdmin && !isEditing && (
                           <Button
                             variant="ghost"
@@ -773,28 +930,67 @@ export default function PoliciesPage() {
                               index={i}
                               onChange={(updated) => updateBlock(i, updated)}
                               onRemove={() => removeBlock(i)}
+                              onMoveUp={() => moveBlock(i, "up")}
+                              onMoveDown={() => moveBlock(i, "down")}
+                              isFirst={i === 0}
+                              isLast={i === editBlocks.length - 1}
                             />
                           ))}
                           <AddBlockButton onAdd={addBlock} />
-                          <div className="flex items-center gap-2 pt-2 border-t">
-                            <Button
-                              size="sm"
-                              onClick={handleSave}
-                              disabled={updateMutation.isPending}
-                              data-testid={`button-save-${section.slug}`}
-                            >
-                              <Save className="w-3.5 h-3.5 mr-1" />
-                              {updateMutation.isPending ? "Saving..." : "Save"}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setEditingId(null)}
-                              data-testid={`button-cancel-${section.slug}`}
-                            >
-                              <X className="w-3.5 h-3.5 mr-1" />
-                              Cancel
-                            </Button>
+                          <div className="flex items-center justify-between pt-2 border-t">
+                            <div className="flex items-center gap-2">
+                              <Button
+                                size="sm"
+                                onClick={handleSave}
+                                disabled={updateMutation.isPending}
+                                data-testid={`button-save-${section.slug}`}
+                              >
+                                <Save className="w-3.5 h-3.5 mr-1" />
+                                {updateMutation.isPending ? "Saving..." : "Save"}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setEditingId(null)}
+                                data-testid={`button-cancel-${section.slug}`}
+                              >
+                                <X className="w-3.5 h-3.5 mr-1" />
+                                Cancel
+                              </Button>
+                            </div>
+                            {deleteConfirmId === section.id ? (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-muted-foreground">Delete this section?</span>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => deleteMutation.mutate(section.id)}
+                                  disabled={deleteMutation.isPending}
+                                  data-testid={`button-confirm-delete-${section.slug}`}
+                                >
+                                  {deleteMutation.isPending ? "Deleting..." : "Yes, Delete"}
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId(null)}
+                                  data-testid={`button-cancel-delete-${section.slug}`}
+                                >
+                                  No
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDeleteConfirmId(section.id)}
+                                className="text-muted-foreground hover:text-red-500"
+                                data-testid={`button-delete-${section.slug}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 mr-1" />
+                                Delete Section
+                              </Button>
+                            )}
                           </div>
                         </div>
                       ) : (

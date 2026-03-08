@@ -2370,37 +2370,94 @@ INSTRUCTIONS:
     res.json(sections);
   });
 
+  function validatePolicyBlocks(content: any[]) {
+    for (const block of content) {
+      if (!block || typeof block !== "object" || !block.type) {
+        return "Each block must have a type";
+      }
+      const { type } = block;
+      if (type === "paragraph" && typeof block.text !== "string") return "paragraph requires text";
+      else if (type === "heading" && (typeof block.text !== "string" || ![3, 4].includes(block.level))) return "heading requires text and level 3|4";
+      else if ((type === "steps" || type === "bullets") && !Array.isArray(block.items)) return `${type} requires items array`;
+      else if (type === "callout" && (typeof block.text !== "string" || !["info", "warning", "danger"].includes(block.variant))) return "callout requires text and variant";
+      else if (type === "policy-box" && (typeof block.label !== "string" || !Array.isArray(block.items))) return "policy-box requires label and items";
+      else if (type === "template" && typeof block.text !== "string") return "template requires text";
+      else if (type === "grid" && (!["systems", "vendors"].includes(block.style) || !Array.isArray(block.items))) return "grid requires style and items";
+      else if (!["paragraph", "heading", "steps", "bullets", "callout", "policy-box", "template", "grid"].includes(type)) return `Unknown block type: ${type}`;
+    }
+    return null;
+  }
+
+  app.patch("/api/policies/reorder", requireAdmin, async (req, res) => {
+    const { items } = req.body;
+    if (!Array.isArray(items)) {
+      return res.status(400).json({ message: "items must be an array of {id, sortOrder}" });
+    }
+    for (const item of items) {
+      if (typeof item.id !== "number" || typeof item.sortOrder !== "number") {
+        return res.status(400).json({ message: "Each item must have id and sortOrder as numbers" });
+      }
+      await db.update(policySections).set({ sortOrder: item.sortOrder }).where(eq(policySections.id, item.id));
+    }
+    audit(req.session?.userEmail || "unknown", `Reordered ${items.length} policy sections`);
+    const all = await db.select().from(policySections).orderBy(policySections.sortOrder);
+    res.json(all);
+  });
+
   app.patch("/api/policies/:id", requireAdmin, async (req, res) => {
     const id = parseInt(req.params.id);
-    const { content } = req.body;
+    const { content, title } = req.body;
     if (!Array.isArray(content)) {
       return res.status(400).json({ message: "content must be an array of blocks" });
     }
-    for (const block of content) {
-      if (!block || typeof block !== "object" || !block.type) {
-        return res.status(400).json({ message: "Each block must have a type" });
-      }
-      const { type } = block;
-      const fail = (msg: string) => res.status(400).json({ message: msg });
-      if (type === "paragraph" && typeof block.text !== "string") return fail("paragraph requires text");
-      else if (type === "heading" && (typeof block.text !== "string" || ![3, 4].includes(block.level))) return fail("heading requires text and level 3|4");
-      else if ((type === "steps" || type === "bullets") && !Array.isArray(block.items)) return fail(`${type} requires items array`);
-      else if (type === "callout" && (typeof block.text !== "string" || !["info", "warning", "danger"].includes(block.variant))) return fail("callout requires text and variant");
-      else if (type === "policy-box" && (typeof block.label !== "string" || !Array.isArray(block.items))) return fail("policy-box requires label and items");
-      else if (type === "template" && typeof block.text !== "string") return fail("template requires text");
-      else if (type === "grid" && (!["systems", "vendors"].includes(block.style) || !Array.isArray(block.items))) return fail("grid requires style and items");
-      else if (!["paragraph", "heading", "steps", "bullets", "callout", "policy-box", "template", "grid"].includes(type)) return fail(`Unknown block type: ${type}`);
+    const err = validatePolicyBlocks(content);
+    if (err) return res.status(400).json({ message: err });
+    const updates: Record<string, any> = {
+      content: JSON.stringify(content),
+      updatedAt: new Date().toLocaleString("en-US", { timeZone: "America/New_York" }),
+      updatedBy: req.session?.userEmail || "unknown",
+    };
+    if (typeof title === "string" && title.trim()) {
+      updates.title = title.trim();
+      updates.slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     }
-    const contentStr = JSON.stringify(content);
-    const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
-    const updatedBy = req.session?.userEmail || "unknown";
     const [updated] = await db.update(policySections)
-      .set({ content: contentStr, updatedAt: now, updatedBy })
+      .set(updates)
       .where(eq(policySections.id, id))
       .returning();
     if (!updated) return res.status(404).json({ message: "Section not found" });
     audit(req.session?.userEmail || "unknown", `Updated policy section: ${updated.title}`);
     res.json(updated);
+  });
+
+  app.post("/api/policies", requireAdmin, async (req, res) => {
+    const { title, category } = req.body;
+    if (!title || typeof title !== "string" || !title.trim()) {
+      return res.status(400).json({ message: "Title is required" });
+    }
+    if (!category || !["Reservations", "Operations", "Procedures"].includes(category)) {
+      return res.status(400).json({ message: "Category must be Reservations, Operations, or Procedures" });
+    }
+    const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const maxOrder = await db.select({ max: dsql`COALESCE(MAX(sort_order), -1)` }).from(policySections);
+    const nextOrder = (Number((maxOrder as any)[0]?.max ?? (maxOrder as any).rows?.[0]?.max ?? -1)) + 1;
+    const [created] = await db.insert(policySections).values({
+      slug,
+      title: title.trim(),
+      category,
+      content: "[]",
+      sortOrder: nextOrder,
+    }).returning();
+    audit(req.session?.userEmail || "unknown", `Created policy section: ${created.title}`);
+    res.json(created);
+  });
+
+  app.delete("/api/policies/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const [deleted] = await db.delete(policySections).where(eq(policySections.id, id)).returning();
+    if (!deleted) return res.status(404).json({ message: "Section not found" });
+    audit(req.session?.userEmail || "unknown", `Deleted policy section: ${deleted.title}`);
+    res.json({ success: true });
   });
 
   app.get("/api/deep-cleans", requireAdminOrSuperUser, async (_req, res) => {
