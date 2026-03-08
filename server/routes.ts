@@ -54,12 +54,13 @@ export async function runRecurringTaskCreation(): Promise<RecurringTaskResult> {
 
   for (const ri of activeItems) {
     let isDue = false;
-    if (!ri.lastDone) {
+    const anchor = ri.startDate || ri.lastDone;
+    if (!anchor) {
       isDue = true;
     } else {
-      const lastDone = new Date(ri.lastDone);
+      const anchorDate = new Date(anchor);
       const pattern = parseRecurrencePattern(ri.recurrencePattern, ri.recurrDays);
-      const nextDue = pattern ? getNextDueDate(pattern, lastDone) : new Date(lastDone.getTime() + (ri.recurrDays || 365) * 86400000);
+      const nextDue = pattern ? getNextDueDate(pattern, anchorDate) : new Date(anchorDate.getTime() + (ri.recurrDays || 365) * 86400000);
       const daysUntilDue = Math.ceil((nextDue.getTime() - today.getTime()) / 86400000);
       isDue = daysUntilDue <= 7;
     }
