@@ -697,9 +697,7 @@ export default function PoliciesPage() {
         <div className="p-4 border-b">
           <div className="flex items-center gap-2 mb-3">
             <FileText className="w-4 h-4 text-[hsl(28,31%,46%)]" />
-            <span className="text-xs font-semibold tracking-widest uppercase text-[hsl(28,31%,46%)]">
-              Policy & Procedures
-            </span>
+            <span className="text-xs font-semibold tracking-widest uppercase text-[hsl(28,31%,46%)]">Policies & Procedures</span>
           </div>
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
@@ -746,7 +744,6 @@ export default function PoliciesPage() {
           })}
         </nav>
       </aside>
-
       <div ref={contentRef} className="flex-1 overflow-y-auto">
         <div className="lg:hidden sticky top-0 z-10 bg-background border-b">
           <div className="p-3">
