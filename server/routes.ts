@@ -46,10 +46,6 @@ export async function runRecurringTaskCreation(): Promise<RecurringTaskResult> {
   const cabinLookup: Record<string, string> = {};
   for (const c of allCabins) cabinLookup[c.unitId] = c.name;
 
-  const recurringTasks = await storage.getRecurringTasks();
-  const taskLookup: Record<number, typeof recurringTasks[0]> = {};
-  for (const t of recurringTasks) taskLookup[t.id] = t;
-
   const today = new Date();
   const created: { cabinId: string; cabinName: string; task: string }[] = [];
   const skippedAlreadyOpen: string[] = [];
@@ -58,9 +54,7 @@ export async function runRecurringTaskCreation(): Promise<RecurringTaskResult> {
 
   for (const ri of activeItems) {
     let isDue = false;
-    const taskTemplate = ri.recurringTaskId ? taskLookup[ri.recurringTaskId] : null;
-    const templateStartDate = taskTemplate?.startDate || null;
-    const anchor = templateStartDate || ri.lastDone;
+    const anchor = ri.startDate || ri.lastDone;
     if (!anchor) {
       isDue = true;
     } else {
