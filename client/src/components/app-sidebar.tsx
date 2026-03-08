@@ -32,7 +32,7 @@ import {
   Mail,
   Building2,
   ClipboardList,
-  Brush,
+  Droplets,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,7 +65,7 @@ const allNavItems = [
   { title: "Bookings", url: "/bookings", icon: FileSpreadsheet, adminOnly: true },
   { title: "Reservation Grid", url: "/reservation-grid", icon: CalendarRange, adminOnly: true },
   { title: "Cabin Info", url: "/cabin-info", icon: Building2, adminOnly: false },
-  { title: "Deep Cleans", url: "/deep-cleaning", icon: Brush, adminOnly: true },
+  { title: "Deep Cleans", url: "/deep-cleaning", icon: Droplets, adminOnly: true },
   { title: "HeavenChat", url: "/ai-assistant", icon: Bot, adminOnly: true },
 ];
 
