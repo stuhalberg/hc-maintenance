@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { MobileCard } from "@/components/mobile-card";
 import {
   Search, Pencil, CheckCircle2, ArrowUpDown, ArrowUp, ArrowDown,
-  Sparkles, Trash2, ChevronDown, Eye,
+  Brush, Trash2, ChevronDown, Eye,
 } from "lucide-react";
 import type { DeepClean, CompletedClean } from "@shared/schema";
 
@@ -209,7 +209,7 @@ export default function DeepCleaningPage() {
     <div className="p-4 space-y-6 max-w-full overflow-x-auto" data-testid="deep-cleaning-page">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-6 w-6 text-[hsl(28,31%,46%)]" />
+          <Brush className="h-6 w-6 text-[hsl(28,31%,46%)]" />
           <h1 className="text-xl font-bold text-foreground" data-testid="page-title">Deep Cleaning</h1>
           <Badge variant="secondary" className="text-xs" data-testid="cabin-count">{deepCleans.length} cabins</Badge>
         </div>
@@ -245,13 +245,14 @@ export default function DeepCleaningPage() {
           <div className="hidden lg:block overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="text-xs">
+                <TableRow className="text-[11px] [&>th]:py-1.5 [&>th]:px-2">
+                  <TableHead className="whitespace-nowrap w-[60px]"></TableHead>
                   <TableHead className="cursor-pointer whitespace-nowrap" onClick={() => toggleSort("cabinName")} data-testid="th-cabin-name">
                     <span className="flex items-center">Cabin<SortIcon field="cabinName" /></span>
                   </TableHead>
                   <TableHead className="whitespace-nowrap">Beds</TableHead>
-                  <TableHead className="whitespace-nowrap">Glass Rail</TableHead>
-                  <TableHead className="whitespace-nowrap">Min Nights</TableHead>
+                  <TableHead className="whitespace-nowrap">Glass</TableHead>
+                  <TableHead className="whitespace-nowrap">Min N</TableHead>
                   <TableHead className="cursor-pointer whitespace-nowrap" onClick={() => toggleSort("deepCleanStatus")} data-testid="th-dc-status">
                     <span className="flex items-center">DC Status<SortIcon field="deepCleanStatus" /></span>
                   </TableHead>
@@ -276,12 +277,19 @@ export default function DeepCleaningPage() {
                     <span className="flex items-center">Last WC<SortIcon field="lastWindowClean" /></span>
                   </TableHead>
                   <TableHead className="whitespace-nowrap">Next WC</TableHead>
-                  <TableHead className="whitespace-nowrap text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.map(row => (
-                  <TableRow key={row.id} className="text-xs" data-testid={`row-cabin-${row.id}`}>
+                  <TableRow key={row.id} className="text-[11px] [&>td]:py-1 [&>td]:px-2" data-testid={`row-cabin-${row.id}`}>
+                    <TableCell className="whitespace-nowrap">
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEdit(row)} data-testid={`button-edit-${row.id}`}>
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 text-green-700 dark:text-green-400" onClick={() => openComplete(row)} data-testid={`button-complete-${row.id}`}>
+                        <CheckCircle2 className="h-3 w-3" />
+                      </Button>
+                    </TableCell>
                     <TableCell className="font-medium whitespace-nowrap max-w-[180px] truncate" title={row.cabinName} data-testid={`text-cabin-name-${row.id}`}>
                       {row.cabinName}
                     </TableCell>
@@ -302,14 +310,6 @@ export default function DeepCleaningPage() {
                     <TableCell>{statusBadge(row.windowCleanStatus || "Not Scheduled", "window")}</TableCell>
                     <TableCell className="whitespace-nowrap">{fmtDate(row.lastWindowClean)}</TableCell>
                     <TableCell className="whitespace-nowrap">{fmtDate(row.nextWindowClean)}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => openEdit(row)} data-testid={`button-edit-${row.id}`}>
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-7 px-2 text-green-700 dark:text-green-400" onClick={() => openComplete(row)} data-testid={`button-complete-${row.id}`}>
-                        <CheckCircle2 className="h-3 w-3" />
-                      </Button>
-                    </TableCell>
                   </TableRow>
                 ))}
                 {filtered.length === 0 && (
@@ -393,7 +393,8 @@ export default function DeepCleaningPage() {
                 <div className="hidden md:block overflow-x-auto">
                   <Table>
                     <TableHeader>
-                      <TableRow className="text-xs">
+                      <TableRow className="text-[11px] [&>th]:py-1.5 [&>th]:px-2">
+                        <TableHead className="w-[40px]"></TableHead>
                         <TableHead>Cabin</TableHead>
                         <TableHead>Type</TableHead>
                         <TableHead>Start</TableHead>
@@ -401,12 +402,22 @@ export default function DeepCleaningPage() {
                         <TableHead>Notes</TableHead>
                         <TableHead>Completed At</TableHead>
                         <TableHead>By</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredCompleted.map(c => (
-                        <TableRow key={c.id} className="text-xs" data-testid={`row-completed-${c.id}`}>
+                        <TableRow key={c.id} className="text-[11px] [&>td]:py-1 [&>td]:px-2" data-testid={`row-completed-${c.id}`}>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-destructive"
+                              onClick={() => setDeleteId(c.id)}
+                              data-testid={`button-delete-completed-${c.id}`}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </TableCell>
                           <TableCell className="font-medium" data-testid={`text-completed-cabin-${c.id}`}>{c.cabinName}</TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[10px]">{c.cleanType}</Badge>
@@ -416,17 +427,6 @@ export default function DeepCleaningPage() {
                           <TableCell className="max-w-[200px] truncate" title={c.notes || ""}>{c.notes || "—"}</TableCell>
                           <TableCell className="whitespace-nowrap">{c.completedAt ? new Date(c.completedAt).toLocaleString() : "—"}</TableCell>
                           <TableCell>{c.completedBy || "—"}</TableCell>
-                          <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 text-destructive"
-                              onClick={() => setDeleteId(c.id)}
-                              data-testid={`button-delete-completed-${c.id}`}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
