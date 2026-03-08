@@ -1361,7 +1361,8 @@ export async function registerRoutes(
 
           const cabinLogs = logsByCabin.get(cabin.unitId) || [];
           for (const log of cabinLogs) {
-            const showTask = !isReserved || (!!log.assignIfOccupied && !!log.assigned);
+            const isFullyOccupied = isReserved && !hasCheckIn && !hasCheckOut;
+            const showTask = !isFullyOccupied || (!!log.assignIfOccupied && !!log.assigned);
             if (showTask) {
               items.push({
                 date: dateStr,
