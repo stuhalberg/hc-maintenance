@@ -26,6 +26,7 @@ const formSchema = z.object({
   description: z.string().min(1, "Task is required"),
   notes: z.string().optional(),
   assigned: z.boolean().default(false),
+  assignIfOccupied: z.boolean().default(false),
   assignedTo: z.string().optional(),
   priority: z.string().default("High"),
   status: z.string().default("New"),
@@ -101,6 +102,7 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
       description: "",
       notes: "",
       assigned: false,
+      assignIfOccupied: false,
       assignedTo: "Josh",
       priority: "High",
       status: "New",
@@ -134,6 +136,7 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
           description: editItem.description || "",
           notes: editItem.notes || "",
           assigned: !!editItem.assigned,
+          assignIfOccupied: !!editItem.assignIfOccupied,
           assignedTo: editItem.assignedTo || "Josh",
           priority: editItem.priority || "High",
           status: editItem.status || "New",
@@ -148,6 +151,7 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
           description: "",
           notes: "",
           assigned: false,
+          assignIfOccupied: false,
           assignedTo: "Josh",
           priority: "High",
           status: "New",
@@ -383,6 +387,18 @@ export function MaintenanceFormDialog({ open, onOpenChange, editItem }: Maintena
                           />
                         </FormControl>
                         <FormLabel className="text-sm font-normal cursor-pointer">Assigned</FormLabel>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="assignIfOccupied" render={({ field: occupiedField }) => (
+                      <FormItem className="flex items-center gap-1.5 space-y-0">
+                        <FormControl>
+                          <Checkbox
+                            checked={occupiedField.value}
+                            onCheckedChange={occupiedField.onChange}
+                            data-testid="checkbox-assign-if-occupied"
+                          />
+                        </FormControl>
+                        <FormLabel className="text-sm font-normal cursor-pointer">Assign if Occupied</FormLabel>
                       </FormItem>
                     )} />
                   </div>

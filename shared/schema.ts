@@ -35,6 +35,7 @@ export const maintenanceLogs = pgTable("maintenance_logs", {
   notes: text("notes"),
   assignedTo: text("assigned_to"),
   assigned: boolean("assigned").default(false),
+  assignIfOccupied: boolean("assign_if_occupied").default(false),
   priority: text("priority").default("High"),
   status: text("status").default("New"),
   type: text("type").default("Non-Recurring"),
