@@ -71,7 +71,7 @@ function BlockRenderer({ block }: { block: Block }) {
         );
       }
       return (
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-500 mt-4 mb-2" data-testid="block-heading-4">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-[hsl(28,31%,46%)] mt-4 mb-2" data-testid="block-heading-4">
           {block.text}
         </h4>
       );
@@ -81,7 +81,7 @@ function BlockRenderer({ block }: { block: Block }) {
         <ol className="space-y-2.5 my-3" data-testid="block-steps">
           {block.items.map((item, i) => (
             <li key={i} className="flex gap-3 items-start text-sm leading-relaxed">
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[#1C2B1A] dark:bg-primary text-white text-[11px] font-semibold flex items-center justify-center mt-0.5">
+              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold flex items-center justify-center mt-0.5">
                 {i + 1}
               </span>
               <span className="text-foreground/85">{item}</span>
@@ -95,7 +95,7 @@ function BlockRenderer({ block }: { block: Block }) {
         <ul className="space-y-1.5 my-3" data-testid="block-bullets">
           {block.items.map((item, i) => (
             <li key={i} className="flex gap-2.5 items-start text-sm leading-relaxed pl-1">
-              <span className="text-amber-600 text-xs mt-1.5 flex-shrink-0">&#9656;</span>
+              <span className="text-[hsl(28,31%,46%)] text-xs mt-1.5 flex-shrink-0">&#9656;</span>
               <span className="text-foreground/85">{item}</span>
             </li>
           ))}
@@ -104,9 +104,9 @@ function BlockRenderer({ block }: { block: Block }) {
 
     case "callout": {
       const styles = {
-        info: "bg-green-50 border-green-200 text-green-900 dark:bg-green-950/30 dark:border-green-800 dark:text-green-200",
-        warning: "bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-200",
-        danger: "bg-red-50 border-red-200 text-red-900 dark:bg-red-950/30 dark:border-red-800 dark:text-red-200",
+        info: "bg-[hsl(209,16%,95%)] border-[hsl(209,16%,80%)] text-[hsl(209,16%,25%)] dark:bg-[hsl(209,16%,15%)] dark:border-[hsl(209,16%,30%)] dark:text-[hsl(209,16%,75%)]",
+        warning: "bg-[hsl(28,31%,94%)] border-[hsl(28,31%,75%)] text-[hsl(28,31%,25%)] dark:bg-[hsl(28,31%,15%)] dark:border-[hsl(28,31%,30%)] dark:text-[hsl(28,31%,75%)]",
+        danger: "bg-[hsl(209,25%,93%)] border-[hsl(209,25%,70%)] text-[hsl(209,30%,20%)] dark:bg-[hsl(209,25%,12%)] dark:border-[hsl(209,25%,30%)] dark:text-[hsl(209,25%,75%)] border-l-[3px] border-l-[hsl(209,30%,45%)]",
       };
       const icons = {
         info: <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />,
@@ -123,8 +123,8 @@ function BlockRenderer({ block }: { block: Block }) {
 
     case "policy-box":
       return (
-        <div className="bg-[#1C2B1A] dark:bg-card dark:border dark:border-border text-[#F5F0E8] dark:text-foreground rounded-xl px-6 py-5 my-4" data-testid="block-policy-box">
-          <div className="text-[10px] font-bold tracking-[2px] uppercase text-amber-400 dark:text-amber-500 mb-2.5">
+        <div className="bg-[hsl(209,16%,22%)] dark:bg-card dark:border dark:border-border text-[hsl(30,33%,96%)] dark:text-foreground rounded-xl px-6 py-5 my-4" data-testid="block-policy-box">
+          <div className="text-[10px] font-bold tracking-[2px] uppercase text-[hsl(28,50%,60%)] mb-2.5">
             {block.label}
           </div>
           {block.items.map((item, i) => (
@@ -609,8 +609,8 @@ export default function PoliciesPage() {
       <aside className="hidden lg:flex flex-col w-64 border-r bg-muted/30 overflow-y-auto shrink-0">
         <div className="p-4 border-b">
           <div className="flex items-center gap-2 mb-3">
-            <FileText className="w-4 h-4 text-amber-600" />
-            <span className="text-xs font-semibold tracking-widest uppercase text-amber-600">
+            <FileText className="w-4 h-4 text-[hsl(28,31%,46%)]" />
+            <span className="text-xs font-semibold tracking-widest uppercase text-[hsl(28,31%,46%)]">
               Policy & Procedures
             </span>
           </div>
@@ -645,8 +645,8 @@ export default function PoliciesPage() {
                         isFiltered
                           ? "opacity-30 border-transparent"
                           : isActive
-                            ? "text-foreground font-medium bg-accent/50 border-amber-500"
-                            : "text-muted-foreground hover:text-foreground hover:bg-accent/30 border-transparent hover:border-amber-300"
+                            ? "text-foreground font-medium bg-accent/50 border-[hsl(28,31%,46%)]"
+                            : "text-muted-foreground hover:text-foreground hover:bg-accent/30 border-transparent hover:border-[hsl(28,31%,70%)]"
                       }`}
                       data-testid={`link-toc-${s.slug}`}
                     >
@@ -697,7 +697,7 @@ export default function PoliciesPage() {
                         key={s.slug}
                         onClick={() => scrollToSection(s.slug)}
                         className={`block w-full text-left py-1 text-xs ${
-                          activeSlug === s.slug ? "text-amber-600 font-medium" : "text-muted-foreground"
+                          activeSlug === s.slug ? "text-[hsl(28,31%,46%)] font-medium" : "text-muted-foreground"
                         }`}
                         data-testid={`link-toc-mobile-${s.slug}`}
                       >
@@ -713,11 +713,11 @@ export default function PoliciesPage() {
 
         <div className="max-w-4xl mx-auto px-4 md:px-8 lg:px-12">
           <div className="py-8 md:py-12 border-b mb-8">
-            <div className="text-[11px] font-semibold tracking-[1.5px] uppercase text-amber-600 mb-3">
+            <div className="text-[11px] font-semibold tracking-[1.5px] uppercase text-[hsl(28,31%,46%)] mb-3">
               Internal Reference
             </div>
             <h1
-              className="text-3xl md:text-[38px] font-serif text-[#1C2B1A] dark:text-foreground leading-tight mb-3"
+              className="text-3xl md:text-[38px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground leading-tight mb-3"
               data-testid="text-policy-title"
             >
               Policy & Procedures
@@ -746,8 +746,8 @@ export default function PoliciesPage() {
                       data-testid={`section-${section.slug}`}
                     >
                       <div className="flex items-start justify-between gap-3 mb-5">
-                        <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[#1C2B1A] dark:text-foreground">
-                          <span className="w-1 h-6 bg-amber-500 rounded-sm flex-shrink-0" />
+                        <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground">
+                          <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
                           {section.title}
                         </h2>
                         {isAdmin && !isEditing && (
