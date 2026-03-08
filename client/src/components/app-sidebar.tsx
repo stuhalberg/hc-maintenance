@@ -33,6 +33,7 @@ import {
   Building2,
   ClipboardList,
   Droplets,
+  Phone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,6 +75,7 @@ const adminItems = [
   { title: "Data Validation", url: "/validation", icon: Database },
   { title: "Email Notifications", url: "/email-notifications", icon: Mail },
   { title: "Policies & Procedures", url: "/policies", icon: ClipboardList },
+  { title: "Comm Templates", url: "/comm-templates", icon: Phone },
   { title: "Audit Logs", url: "/audit-logs", icon: FileText },
   { title: "App Documentation", url: "/app-docs", icon: BookOpen },
 ];
@@ -187,7 +189,7 @@ export function AppSidebar({ onLogout, userRole }: AppSidebarProps) {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0">
-              {(isAdmin ? adminItems : [{ title: "User Administration", url: "/user-admin", icon: Users }, { title: "Policies & Procedures", url: "/policies", icon: ClipboardList }, { title: "App Documentation", url: "/app-docs", icon: BookOpen }]).map((item) => {
+              {(isAdmin ? adminItems : [{ title: "User Administration", url: "/user-admin", icon: Users }, { title: "Policies & Procedures", url: "/policies", icon: ClipboardList }, { title: "Comm Templates", url: "/comm-templates", icon: Phone }, { title: "App Documentation", url: "/app-docs", icon: BookOpen }]).map((item) => {
                 const isActive = location.startsWith(item.url);
                 return (
                   <SidebarMenuItem key={item.title}>

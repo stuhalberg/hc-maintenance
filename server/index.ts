@@ -7,7 +7,7 @@ import { seedDatabase } from "./seed";
 import { processEmailTrigger, type TriggerData } from "./email-notifications";
 import { storage } from "./storage";
 import { db } from "./db";
-import { policySections, deepCleans, cabins } from "@shared/schema";
+import { policySections, deepCleans, cabins, commTemplates } from "@shared/schema";
 import { createRequire } from "module";
 const require2 = createRequire(import.meta.url);
 const XLSX = require2("xlsx");
@@ -127,13 +127,20 @@ app.use((req, res, next) => {
       await seedPolicySections();
       log("Policy sections re-seeded with JSON blocks");
     }
+    const ctCount = await db.execute(sql`SELECT COUNT(*) as cnt FROM comm_templates`);
+    const ctNum = parseInt(String((ctCount as any).rows?.[0]?.cnt ?? (ctCount as any)[0]?.cnt ?? "0"));
+    if (ctNum === 0) {
+      const { seedCommTemplates } = await import("./comm-template-seed");
+      await seedCommTemplates();
+      log("Communication templates seeded");
+    }
     const dcCount = await db.execute(sql`SELECT COUNT(*) as cnt FROM deep_cleans`);
     const dcNum = parseInt(String((dcCount as any).rows?.[0]?.cnt ?? (dcCount as any)[0]?.cnt ?? "0"));
     if (dcNum === 0) {
       await seedDeepCleans();
       log("Deep cleans seeded from Excel");
     }
-    log("Startup migrations complete (Order→Need to Order, taskList removal, cabin_info sort_order, policy_sections, deep_cleans)");
+    log("Startup migrations complete (Order→Need to Order, taskList removal, cabin_info sort_order, policy_sections, deep_cleans, comm_templates)");
   } catch (err) {
     console.error("Startup migration error:", err);
   }

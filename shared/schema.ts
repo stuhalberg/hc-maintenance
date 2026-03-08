@@ -231,6 +231,21 @@ export const insertPolicySectionSchema = createInsertSchema(policySections).omit
 export type PolicySection = typeof policySections.$inferSelect;
 export type InsertPolicySection = z.infer<typeof insertPolicySectionSchema>;
 
+export const commTemplates = pgTable("comm_templates", {
+  id: serial("id").primaryKey(),
+  slug: varchar("slug", { length: 100 }).notNull().unique(),
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  content: text("content").notNull().default(""),
+  sortOrder: integer("sort_order").default(0),
+  updatedAt: text("updated_at"),
+  updatedBy: text("updated_by"),
+});
+
+export const insertCommTemplateSchema = createInsertSchema(commTemplates).omit({ id: true });
+export type CommTemplate = typeof commTemplates.$inferSelect;
+export type InsertCommTemplate = z.infer<typeof insertCommTemplateSchema>;
+
 export const deepCleans = pgTable("deep_cleans", {
   id: serial("id").primaryKey(),
   cabinId: text("cabin_id").notNull(),

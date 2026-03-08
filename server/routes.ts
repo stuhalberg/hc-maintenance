@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { and, eq, ne, lte, gte, desc, sql as dsql } from "drizzle-orm";
-import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins, maintenancePhotos, policySections, deepCleans, completedCleans } from "@shared/schema";
+import { insertMaintenanceLogSchema, insertRecurringMaintenanceSchema, insertCabinSchema, insertValidationItemSchema, insertRecurringTaskSchema, insertEmailNotificationRuleSchema, bookings, cabinInfo, cabins, maintenancePhotos, policySections, deepCleans, completedCleans, commTemplates } from "@shared/schema";
 import { processEmailTrigger, logDataFromMaintenanceLogWithPhotos } from "./email-notifications";
 import { testEmailConnection } from "./email";
 import multer from "multer";
@@ -2457,6 +2457,103 @@ INSTRUCTIONS:
     const [deleted] = await db.delete(policySections).where(eq(policySections.id, id)).returning();
     if (!deleted) return res.status(404).json({ message: "Section not found" });
     audit(req.session?.userEmail || "unknown", `Deleted policy section: ${deleted.title}`);
+    res.json({ success: true });
+  });
+
+  const COMM_CATEGORIES = ["Reservations", "Payments & Cancellations", "Guest Communication", "Local Info & Troubleshooting"];
+
+  function validateCommBlocks(content: any[]) {
+    for (const block of content) {
+      if (!block || typeof block !== "object" || !block.type) {
+        return "Each block must have a type";
+      }
+      const { type } = block;
+      if (type === "paragraph" && typeof block.text !== "string") return "paragraph requires text";
+      else if (type === "heading" && (typeof block.text !== "string" || ![3, 4].includes(block.level))) return "heading requires text and level 3|4";
+      else if ((type === "steps" || type === "bullets") && !Array.isArray(block.items)) return `${type} requires items array`;
+      else if (type === "callout" && (typeof block.text !== "string" || !["info", "warning", "danger"].includes(block.variant))) return "callout requires text and variant";
+      else if (type === "policy-box" && (typeof block.label !== "string" || !Array.isArray(block.items))) return "policy-box requires label and items";
+      else if (type === "template" && typeof block.text !== "string") return "template requires text";
+      else if (type === "grid" && (!["systems", "vendors"].includes(block.style) || !Array.isArray(block.items))) return "grid requires style and items";
+      else if (!["paragraph", "heading", "steps", "bullets", "callout", "policy-box", "template", "grid"].includes(type)) return `Unknown block type: ${type}`;
+    }
+    return null;
+  }
+
+  app.get("/api/comm-templates", requireAuth, async (_req, res) => {
+    const sections = await db.select().from(commTemplates).orderBy(commTemplates.sortOrder);
+    res.json(sections);
+  });
+
+  app.patch("/api/comm-templates/reorder", requireAdmin, async (req, res) => {
+    const { items } = req.body;
+    if (!Array.isArray(items)) {
+      return res.status(400).json({ message: "items must be an array of {id, sortOrder}" });
+    }
+    for (const item of items) {
+      if (typeof item.id !== "number" || typeof item.sortOrder !== "number") {
+        return res.status(400).json({ message: "Each item must have id and sortOrder as numbers" });
+      }
+      await db.update(commTemplates).set({ sortOrder: item.sortOrder }).where(eq(commTemplates.id, item.id));
+    }
+    audit(req.session?.userEmail || "unknown", `Reordered ${items.length} comm template sections`);
+    const all = await db.select().from(commTemplates).orderBy(commTemplates.sortOrder);
+    res.json(all);
+  });
+
+  app.patch("/api/comm-templates/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const { content, title } = req.body;
+    if (!Array.isArray(content)) {
+      return res.status(400).json({ message: "content must be an array of blocks" });
+    }
+    const err = validateCommBlocks(content);
+    if (err) return res.status(400).json({ message: err });
+    const updates: Record<string, any> = {
+      content: JSON.stringify(content),
+      updatedAt: new Date().toLocaleString("en-US", { timeZone: "America/New_York" }),
+      updatedBy: req.session?.userEmail || "unknown",
+    };
+    if (typeof title === "string" && title.trim()) {
+      updates.title = title.trim();
+      updates.slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    }
+    const [updated] = await db.update(commTemplates)
+      .set(updates)
+      .where(eq(commTemplates.id, id))
+      .returning();
+    if (!updated) return res.status(404).json({ message: "Section not found" });
+    audit(req.session?.userEmail || "unknown", `Updated comm template section: ${updated.title}`);
+    res.json(updated);
+  });
+
+  app.post("/api/comm-templates", requireAdmin, async (req, res) => {
+    const { title, category } = req.body;
+    if (!title || typeof title !== "string" || !title.trim()) {
+      return res.status(400).json({ message: "Title is required" });
+    }
+    if (!category || !COMM_CATEGORIES.includes(category)) {
+      return res.status(400).json({ message: `Category must be one of: ${COMM_CATEGORIES.join(", ")}` });
+    }
+    const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const maxOrder = await db.select({ max: dsql`COALESCE(MAX(sort_order), -1)` }).from(commTemplates);
+    const nextOrder = (Number((maxOrder as any)[0]?.max ?? (maxOrder as any).rows?.[0]?.max ?? -1)) + 1;
+    const [created] = await db.insert(commTemplates).values({
+      slug,
+      title: title.trim(),
+      category,
+      content: "[]",
+      sortOrder: nextOrder,
+    }).returning();
+    audit(req.session?.userEmail || "unknown", `Created comm template section: ${created.title}`);
+    res.json(created);
+  });
+
+  app.delete("/api/comm-templates/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const [deleted] = await db.delete(commTemplates).where(eq(commTemplates.id, id)).returning();
+    if (!deleted) return res.status(404).json({ message: "Section not found" });
+    audit(req.session?.userEmail || "unknown", `Deleted comm template section: ${deleted.title}`);
     res.json({ success: true });
   });
 
