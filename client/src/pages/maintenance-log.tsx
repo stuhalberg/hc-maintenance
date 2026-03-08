@@ -477,6 +477,7 @@ export default function MaintenanceLogPage() {
   const [filterAssignedBool, setFilterAssignedBool] = useState<string>("all");
   const [filterDate, setFilterDate] = useState<DateFilterValue>(EMPTY_DATE_FILTER);
   const [filterType, setFilterType] = useState<string[]>([]);
+  const [filterOccupied, setFilterOccupied] = useState<string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("logDate");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -608,12 +609,13 @@ export default function MaintenanceLogPage() {
       const matchesAssigned = filterAssigned.length === 0 || filterAssigned.includes(log.assignedTo || "");
       const matchesCabin = filterCabins.length === 0 || filterCabins.includes(log.cabinId);
       const matchesAssignedBool = filterAssignedBool === "all" || (filterAssignedBool === "yes" ? !!log.assigned : !log.assigned);
+      const matchesOccupied = filterOccupied === "all" || (filterOccupied === "yes" ? !!log.assignIfOccupied : !log.assignIfOccupied);
       const logDateDay = (log.logDate || "").slice(0, 10);
       const matchesDate = (!filterDate.from || logDateDay >= filterDate.from) && (!filterDate.to || logDateDay <= filterDate.to);
       if (filterType.length > 0 && !filterType.includes(log.type || "Non-Recurring")) return false;
-      return matchesSearch && matchesPriority && matchesStatus && matchesAssigned && matchesCabin && matchesAssignedBool && matchesDate;
+      return matchesSearch && matchesPriority && matchesStatus && matchesAssigned && matchesCabin && matchesAssignedBool && matchesOccupied && matchesDate;
     });
-  }, [openLogs, search, filterPriorities, filterStatuses, filterAssigned, filterCabins, filterAssignedBool, filterDate, filterType]);
+  }, [openLogs, search, filterPriorities, filterStatuses, filterAssigned, filterCabins, filterAssignedBool, filterOccupied, filterDate, filterType]);
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -629,7 +631,7 @@ export default function MaintenanceLogPage() {
     else { setSortKey(key); setSortDir("asc"); }
   };
 
-  const hasActiveFilters = search !== "" || filterPriorities.length > 0 || filterStatuses.length > 0 || filterAssigned.length > 0 || filterCabins.length > 0 || filterAssignedBool !== "all" || (filterDate.from !== "" || filterDate.to !== "") || filterType.length > 0;
+  const hasActiveFilters = search !== "" || filterPriorities.length > 0 || filterStatuses.length > 0 || filterAssigned.length > 0 || filterCabins.length > 0 || filterAssignedBool !== "all" || filterOccupied !== "all" || (filterDate.from !== "" || filterDate.to !== "") || filterType.length > 0;
   const hasHiddenColumns = colVis.visibleCount < MAINT_LOG_COLUMNS.length;
 
   const csvColumnMap = [
@@ -709,7 +711,7 @@ export default function MaintenanceLogPage() {
             label="Filter & Sort"
             activeFilterCount={
               (filterCabins.length > 0 ? 1 : 0) + (filterPriorities.length > 0 ? 1 : 0) + (filterStatuses.length > 0 ? 1 : 0) +
-              (filterAssigned.length > 0 ? 1 : 0) + (filterAssignedBool !== "all" ? 1 : 0) + (filterType.length > 0 ? 1 : 0) +
+              (filterAssigned.length > 0 ? 1 : 0) + (filterAssignedBool !== "all" ? 1 : 0) + (filterOccupied !== "all" ? 1 : 0) + (filterType.length > 0 ? 1 : 0) +
               (filterDate.from !== "" || filterDate.to !== "" ? 1 : 0)
             }
           >
@@ -748,6 +750,13 @@ export default function MaintenanceLogPage() {
               selected={filterAssignedBool === "all" ? [] : [filterAssignedBool]}
               onChange={(vals) => setFilterAssignedBool(vals.length === 0 || vals.length === 2 ? "all" : vals[0])}
               testId="select-filter-assigned-bool"
+            />
+            <MultiSelectFilter
+              label="Occupied"
+              options={[{ value: "yes", label: "Assign if Occupied" }, { value: "no", label: "Not Assign if Occupied" }]}
+              selected={filterOccupied === "all" ? [] : [filterOccupied]}
+              onChange={(vals) => setFilterOccupied(vals.length === 0 || vals.length === 2 ? "all" : vals[0])}
+              testId="select-filter-occupied"
             />
             <MultiSelectFilter
               label="Type"
@@ -806,7 +815,7 @@ export default function MaintenanceLogPage() {
       <div className="hidden md:block">
         <MobileFilterPanel activeFilterCount={
           (filterCabins.length > 0 ? 1 : 0) + (filterPriorities.length > 0 ? 1 : 0) + (filterStatuses.length > 0 ? 1 : 0) +
-          (filterAssigned.length > 0 ? 1 : 0) + (filterAssignedBool !== "all" ? 1 : 0) + (filterType.length > 0 ? 1 : 0) +
+          (filterAssigned.length > 0 ? 1 : 0) + (filterAssignedBool !== "all" ? 1 : 0) + (filterOccupied !== "all" ? 1 : 0) + (filterType.length > 0 ? 1 : 0) +
           (filterDate.from !== "" || filterDate.to !== "" ? 1 : 0)
         }>
           <Card>
@@ -851,6 +860,13 @@ export default function MaintenanceLogPage() {
                   selected={filterAssignedBool === "all" ? [] : [filterAssignedBool]}
                   onChange={(vals) => setFilterAssignedBool(vals.length === 0 || vals.length === 2 ? "all" : vals[0])}
                   testId="select-filter-assigned-bool"
+                />
+                <MultiSelectFilter
+                  label="Occupied"
+                  options={[{ value: "yes", label: "Assign if Occupied" }, { value: "no", label: "Not Assign if Occupied" }]}
+                  selected={filterOccupied === "all" ? [] : [filterOccupied]}
+                  onChange={(vals) => setFilterOccupied(vals.length === 0 || vals.length === 2 ? "all" : vals[0])}
+                  testId="select-filter-occupied"
                 />
                 <MultiSelectFilter
                   label="Type"
