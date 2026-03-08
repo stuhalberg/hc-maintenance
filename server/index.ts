@@ -8,9 +8,7 @@ import { processEmailTrigger, type TriggerData } from "./email-notifications";
 import { storage } from "./storage";
 import { db } from "./db";
 import { policySections, deepCleans, cabins, commTemplates } from "@shared/schema";
-import { createRequire } from "module";
-const require2 = createRequire(import.meta.url);
-const XLSX = require2("xlsx");
+import * as XLSX from "xlsx";
 import path from "path";
 
 const app = express();
