@@ -591,15 +591,47 @@ export default function CommTemplatesPage() {
     },
   });
 
+  const reorderMutation = useMutation({
+    mutationFn: async (items: { id: number; sortOrder: number }[]) => {
+      const res = await apiRequest("PATCH", "/api/comm-templates/reorder", { items });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/comm-templates"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reorder sections.", variant: "destructive" });
+    },
+  });
+
+  const moveSection = useCallback((sectionId: number, direction: "up" | "down") => {
+    const sorted = [...sections].sort((a, b) => a.sortOrder - b.sortOrder);
+    const idx = sorted.findIndex((s) => s.id === sectionId);
+    if (idx < 0) return;
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= sorted.length) return;
+    const items = sorted.map((s, i) => {
+      if (i === idx) return { id: s.id, sortOrder: sorted[targetIdx].sortOrder };
+      if (i === targetIdx) return { id: s.id, sortOrder: sorted[idx].sortOrder };
+      return { id: s.id, sortOrder: s.sortOrder };
+    });
+    reorderMutation.mutate(items);
+  }, [sections, reorderMutation]);
+
+  const sortedSections = useMemo(() =>
+    [...sections].sort((a, b) => a.sortOrder - b.sortOrder),
+    [sections]
+  );
+
   const grouped = useMemo(() => {
     const map: Record<string, CommTemplate[]> = {};
     for (const cat of CATEGORY_ORDER) map[cat] = [];
-    for (const s of sections) {
+    for (const s of sortedSections) {
       if (!map[s.category]) map[s.category] = [];
       map[s.category].push(s);
     }
     return map;
-  }, [sections]);
+  }, [sortedSections]);
 
   const filtered = useMemo(() => {
     if (!searchQuery.trim()) return sections;
@@ -908,16 +940,40 @@ export default function CommTemplatesPage() {
                           </h2>
                         )}
                         {isAdmin && !isEditing && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEdit(section)}
-                            className="text-muted-foreground hover:text-foreground shrink-0"
-                            data-testid={`button-edit-${section.slug}`}
-                          >
-                            <Pencil className="w-3.5 h-3.5 mr-1" />
-                            Edit
-                          </Button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex flex-col gap-0.5 mr-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => moveSection(section.id, "up")}
+                                disabled={reorderMutation.isPending || sortedSections[0]?.id === section.id}
+                                className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground disabled:opacity-20"
+                                data-testid={`button-section-up-${section.slug}`}
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => moveSection(section.id, "down")}
+                                disabled={reorderMutation.isPending || sortedSections[sortedSections.length - 1]?.id === section.id}
+                                className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground disabled:opacity-20"
+                                data-testid={`button-section-down-${section.slug}`}
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </Button>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleEdit(section)}
+                              className="text-muted-foreground hover:text-foreground"
+                              data-testid={`button-edit-${section.slug}`}
+                            >
+                              <Pencil className="w-3.5 h-3.5 mr-1" />
+                              Edit
+                            </Button>
+                          </div>
                         )}
                       </div>
 
