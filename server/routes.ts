@@ -13,7 +13,6 @@ import type { InsertBooking } from "@shared/schema";
 import { parseRecurrencePattern, getNextDueDate } from "@shared/recurrence";
 import "express-session";
 import fs from "fs";
-import sanitizeHtml from "sanitize-html";
 import path from "path";
 import OpenAI from "openai";
 
@@ -2374,27 +2373,29 @@ INSTRUCTIONS:
   app.patch("/api/policies/:id", requireAdmin, async (req, res) => {
     const id = parseInt(req.params.id);
     const { content } = req.body;
-    if (typeof content !== "string") {
-      return res.status(400).json({ message: "content is required" });
+    if (!Array.isArray(content)) {
+      return res.status(400).json({ message: "content must be an array of blocks" });
     }
-    const sanitized = sanitizeHtml(content, {
-      allowedTags: sanitizeHtml.defaults.allowedTags.concat([
-        "h1", "h2", "h3", "h4", "h5", "h6", "img", "span", "div", "section",
-      ]),
-      allowedAttributes: {
-        ...sanitizeHtml.defaults.allowedAttributes,
-        "*": ["class", "id", "style"],
-        a: ["href", "target", "rel"],
-        img: ["src", "alt", "width", "height"],
-      },
-      allowedClasses: {
-        "*": true as any,
-      },
-    });
+    for (const block of content) {
+      if (!block || typeof block !== "object" || !block.type) {
+        return res.status(400).json({ message: "Each block must have a type" });
+      }
+      const { type } = block;
+      const fail = (msg: string) => res.status(400).json({ message: msg });
+      if (type === "paragraph" && typeof block.text !== "string") return fail("paragraph requires text");
+      else if (type === "heading" && (typeof block.text !== "string" || ![3, 4].includes(block.level))) return fail("heading requires text and level 3|4");
+      else if ((type === "steps" || type === "bullets") && !Array.isArray(block.items)) return fail(`${type} requires items array`);
+      else if (type === "callout" && (typeof block.text !== "string" || !["info", "warning", "danger"].includes(block.variant))) return fail("callout requires text and variant");
+      else if (type === "policy-box" && (typeof block.label !== "string" || !Array.isArray(block.items))) return fail("policy-box requires label and items");
+      else if (type === "template" && typeof block.text !== "string") return fail("template requires text");
+      else if (type === "grid" && (!["systems", "vendors"].includes(block.style) || !Array.isArray(block.items))) return fail("grid requires style and items");
+      else if (!["paragraph", "heading", "steps", "bullets", "callout", "policy-box", "template", "grid"].includes(type)) return fail(`Unknown block type: ${type}`);
+    }
+    const contentStr = JSON.stringify(content);
     const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
     const updatedBy = req.session?.userEmail || "unknown";
     const [updated] = await db.update(policySections)
-      .set({ content: sanitized, updatedAt: now, updatedBy })
+      .set({ content: contentStr, updatedAt: now, updatedBy })
       .where(eq(policySections.id, id))
       .returning();
     if (!updated) return res.status(404).json({ message: "Section not found" });

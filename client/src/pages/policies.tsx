@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -9,6 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Search,
   Pencil,
   Save,
@@ -17,13 +24,470 @@ import {
   ChevronRight,
   Clock,
   FileText,
+  Plus,
+  Trash2,
+  GripVertical,
+  Info,
+  AlertTriangle,
+  AlertCircle,
 } from "lucide-react";
 
+type Block =
+  | { type: "paragraph"; text: string }
+  | { type: "heading"; text: string; level: 3 | 4 }
+  | { type: "steps"; items: string[] }
+  | { type: "bullets"; items: string[] }
+  | { type: "callout"; variant: "info" | "warning" | "danger"; text: string }
+  | { type: "policy-box"; label: string; items: string[] }
+  | { type: "template"; label?: string; text: string }
+  | { type: "grid"; style: "systems" | "vendors"; items: { name: string; description?: string }[] };
+
 const CATEGORY_ORDER = ["Reservations", "Operations", "Procedures"];
+
+function parseBlocks(content: string): Block[] {
+  try {
+    const parsed = JSON.parse(content);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {}
+  return [{ type: "paragraph", text: content }];
+}
 
 function useUserRole() {
   const { data } = useQuery<{ role: string }>({ queryKey: ["/api/auth/me"] });
   return data?.role || "";
+}
+
+function BlockRenderer({ block }: { block: Block }) {
+  switch (block.type) {
+    case "paragraph":
+      return <p className="text-sm leading-relaxed text-foreground/85 mb-3" data-testid="block-paragraph">{block.text}</p>;
+
+    case "heading":
+      if (block.level === 3) {
+        return (
+          <h3 className="text-base font-semibold text-foreground mt-6 mb-2.5 pb-1.5 border-b border-border" data-testid="block-heading-3">
+            {block.text}
+          </h3>
+        );
+      }
+      return (
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-500 mt-4 mb-2" data-testid="block-heading-4">
+          {block.text}
+        </h4>
+      );
+
+    case "steps":
+      return (
+        <ol className="space-y-2.5 my-3" data-testid="block-steps">
+          {block.items.map((item, i) => (
+            <li key={i} className="flex gap-3 items-start text-sm leading-relaxed">
+              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[#1C2B1A] dark:bg-primary text-white text-[11px] font-semibold flex items-center justify-center mt-0.5">
+                {i + 1}
+              </span>
+              <span className="text-foreground/85">{item}</span>
+            </li>
+          ))}
+        </ol>
+      );
+
+    case "bullets":
+      return (
+        <ul className="space-y-1.5 my-3" data-testid="block-bullets">
+          {block.items.map((item, i) => (
+            <li key={i} className="flex gap-2.5 items-start text-sm leading-relaxed pl-1">
+              <span className="text-amber-600 text-xs mt-1.5 flex-shrink-0">&#9656;</span>
+              <span className="text-foreground/85">{item}</span>
+            </li>
+          ))}
+        </ul>
+      );
+
+    case "callout": {
+      const styles = {
+        info: "bg-green-50 border-green-200 text-green-900 dark:bg-green-950/30 dark:border-green-800 dark:text-green-200",
+        warning: "bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-200",
+        danger: "bg-red-50 border-red-200 text-red-900 dark:bg-red-950/30 dark:border-red-800 dark:text-red-200",
+      };
+      const icons = {
+        info: <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />,
+        warning: <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />,
+        danger: <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />,
+      };
+      return (
+        <div className={`rounded-xl px-4 py-3.5 my-3 flex gap-3 items-start text-[13px] leading-relaxed border ${styles[block.variant]}`} data-testid="block-callout">
+          {icons[block.variant]}
+          <span>{block.text}</span>
+        </div>
+      );
+    }
+
+    case "policy-box":
+      return (
+        <div className="bg-[#1C2B1A] dark:bg-card dark:border dark:border-border text-[#F5F0E8] dark:text-foreground rounded-xl px-6 py-5 my-4" data-testid="block-policy-box">
+          <div className="text-[10px] font-bold tracking-[2px] uppercase text-amber-400 dark:text-amber-500 mb-2.5">
+            {block.label}
+          </div>
+          {block.items.map((item, i) => (
+            <p key={i} className="text-sm leading-relaxed opacity-85 mb-1.5 last:mb-0">{item}</p>
+          ))}
+        </div>
+      );
+
+    case "template":
+      return (
+        <div className="my-3" data-testid="block-template">
+          {block.label && (
+            <div className="text-xs font-semibold text-foreground mb-1.5">{block.label}</div>
+          )}
+          <div className="bg-card border border-border border-l-[3px] border-l-muted-foreground/40 rounded-r-xl px-5 py-4 text-[13px] leading-relaxed italic text-foreground/80">
+            {block.text}
+          </div>
+        </div>
+      );
+
+    case "grid": {
+      const isVendor = block.style === "vendors";
+      return (
+        <div className={`grid gap-2.5 my-3 ${isVendor ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}`} data-testid="block-grid">
+          {block.items.map((item, i) => (
+            <div key={i} className={isVendor
+              ? "bg-muted/50 border border-border rounded-lg px-3.5 py-2.5"
+              : "bg-card border border-border rounded-xl px-4 py-3.5"
+            }>
+              {isVendor && (
+                <span className="text-[10px] font-mono text-muted-foreground block mb-0.5">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+              )}
+              <span className="text-[13px] font-semibold text-foreground">{item.name}</span>
+              {item.description && (
+                <span className={isVendor ? "text-[12px] text-muted-foreground ml-1" : "text-[11.5px] text-muted-foreground block mt-0.5"}>
+                  {isVendor ? `— ${item.description}` : item.description}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    default:
+      return null;
+  }
+}
+
+function BlockEditor({
+  block,
+  index,
+  onChange,
+  onRemove,
+}: {
+  block: Block;
+  index: number;
+  onChange: (updated: Block) => void;
+  onRemove: () => void;
+}) {
+  const blockLabel = {
+    paragraph: "Paragraph",
+    heading: "Heading",
+    steps: "Numbered Steps",
+    bullets: "Bullet List",
+    callout: "Callout",
+    "policy-box": "Policy Box",
+    template: "Message Template",
+    grid: "Grid",
+  }[block.type];
+
+  return (
+    <Card className="p-4 border-dashed" data-testid={`block-editor-${index}`}>
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <GripVertical className="w-4 h-4 text-muted-foreground/40" />
+          <Badge variant="outline" className="text-[10px]">{blockLabel}</Badge>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onRemove} className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500" data-testid={`button-remove-block-${index}`}>
+          <Trash2 className="w-3.5 h-3.5" />
+        </Button>
+      </div>
+
+      {block.type === "paragraph" && (
+        <Textarea
+          value={block.text}
+          onChange={(e) => onChange({ ...block, text: e.target.value })}
+          rows={3}
+          className="text-sm"
+          data-testid={`input-paragraph-${index}`}
+        />
+      )}
+
+      {block.type === "heading" && (
+        <div className="flex gap-2">
+          <Select
+            value={String(block.level)}
+            onValueChange={(v) => onChange({ ...block, level: Number(v) as 3 | 4 })}
+          >
+            <SelectTrigger className="w-24" data-testid={`select-heading-level-${index}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="3">H3</SelectItem>
+              <SelectItem value="4">H4</SelectItem>
+            </SelectContent>
+          </Select>
+          <Input
+            value={block.text}
+            onChange={(e) => onChange({ ...block, text: e.target.value })}
+            className="flex-1 text-sm"
+            data-testid={`input-heading-${index}`}
+          />
+        </div>
+      )}
+
+      {(block.type === "steps" || block.type === "bullets") && (
+        <div className="space-y-2">
+          {block.items.map((item, i) => (
+            <div key={i} className="flex gap-2 items-start">
+              <span className="text-xs text-muted-foreground mt-2.5 w-5 text-right flex-shrink-0">{i + 1}.</span>
+              <Textarea
+                value={item}
+                onChange={(e) => {
+                  const newItems = [...block.items];
+                  newItems[i] = e.target.value;
+                  onChange({ ...block, items: newItems });
+                }}
+                rows={2}
+                className="text-sm flex-1"
+                data-testid={`input-list-item-${index}-${i}`}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  const newItems = block.items.filter((_, j) => j !== i);
+                  onChange({ ...block, items: newItems });
+                }}
+                className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500 mt-1"
+                data-testid={`button-remove-item-${index}-${i}`}
+              >
+                <X className="w-3 h-3" />
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onChange({ ...block, items: [...block.items, ""] })}
+            className="text-xs"
+            data-testid={`button-add-item-${index}`}
+          >
+            <Plus className="w-3 h-3 mr-1" /> Add Item
+          </Button>
+        </div>
+      )}
+
+      {block.type === "callout" && (
+        <div className="space-y-2">
+          <Select
+            value={block.variant}
+            onValueChange={(v) => onChange({ ...block, variant: v as "info" | "warning" | "danger" })}
+          >
+            <SelectTrigger className="w-36" data-testid={`select-callout-variant-${index}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="info">Info</SelectItem>
+              <SelectItem value="warning">Warning</SelectItem>
+              <SelectItem value="danger">Danger</SelectItem>
+            </SelectContent>
+          </Select>
+          <Textarea
+            value={block.text}
+            onChange={(e) => onChange({ ...block, text: e.target.value })}
+            rows={3}
+            className="text-sm"
+            data-testid={`input-callout-${index}`}
+          />
+        </div>
+      )}
+
+      {block.type === "policy-box" && (
+        <div className="space-y-2">
+          <Input
+            value={block.label}
+            onChange={(e) => onChange({ ...block, label: e.target.value })}
+            placeholder="Policy box label"
+            className="text-sm font-semibold"
+            data-testid={`input-policy-label-${index}`}
+          />
+          {block.items.map((item, i) => (
+            <div key={i} className="flex gap-2">
+              <Textarea
+                value={item}
+                onChange={(e) => {
+                  const newItems = [...block.items];
+                  newItems[i] = e.target.value;
+                  onChange({ ...block, items: newItems });
+                }}
+                rows={2}
+                className="text-sm flex-1"
+                data-testid={`input-policy-item-${index}-${i}`}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onChange({ ...block, items: block.items.filter((_, j) => j !== i) })}
+                className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500 mt-1"
+              >
+                <X className="w-3 h-3" />
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onChange({ ...block, items: [...block.items, ""] })}
+            className="text-xs"
+          >
+            <Plus className="w-3 h-3 mr-1" /> Add Item
+          </Button>
+        </div>
+      )}
+
+      {block.type === "template" && (
+        <div className="space-y-2">
+          <Input
+            value={block.label || ""}
+            onChange={(e) => onChange({ ...block, label: e.target.value || undefined })}
+            placeholder="Template label (optional)"
+            className="text-sm"
+            data-testid={`input-template-label-${index}`}
+          />
+          <Textarea
+            value={block.text}
+            onChange={(e) => onChange({ ...block, text: e.target.value })}
+            rows={4}
+            className="text-sm"
+            data-testid={`input-template-text-${index}`}
+          />
+        </div>
+      )}
+
+      {block.type === "grid" && (
+        <div className="space-y-2">
+          <Select
+            value={block.style}
+            onValueChange={(v) => onChange({ ...block, style: v as "systems" | "vendors" })}
+          >
+            <SelectTrigger className="w-36" data-testid={`select-grid-style-${index}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="systems">Systems</SelectItem>
+              <SelectItem value="vendors">Vendors</SelectItem>
+            </SelectContent>
+          </Select>
+          {block.items.map((item, i) => (
+            <div key={i} className="flex gap-2 items-start">
+              <Input
+                value={item.name}
+                onChange={(e) => {
+                  const newItems = [...block.items];
+                  newItems[i] = { ...newItems[i], name: e.target.value };
+                  onChange({ ...block, items: newItems });
+                }}
+                placeholder="Name"
+                className="text-sm flex-1"
+                data-testid={`input-grid-name-${index}-${i}`}
+              />
+              <Input
+                value={item.description || ""}
+                onChange={(e) => {
+                  const newItems = [...block.items];
+                  newItems[i] = { ...newItems[i], description: e.target.value || undefined };
+                  onChange({ ...block, items: newItems });
+                }}
+                placeholder="Description (optional)"
+                className="text-sm flex-1"
+                data-testid={`input-grid-desc-${index}-${i}`}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onChange({ ...block, items: block.items.filter((_, j) => j !== i) })}
+                className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500 mt-1"
+              >
+                <X className="w-3 h-3" />
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onChange({ ...block, items: [...block.items, { name: "" }] })}
+            className="text-xs"
+          >
+            <Plus className="w-3 h-3 mr-1" /> Add Item
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function AddBlockButton({ onAdd }: { onAdd: (block: Block) => void }) {
+  const [open, setOpen] = useState(false);
+
+  const templates: { label: string; block: Block }[] = [
+    { label: "Paragraph", block: { type: "paragraph", text: "" } },
+    { label: "Heading (H3)", block: { type: "heading", text: "", level: 3 } },
+    { label: "Heading (H4)", block: { type: "heading", text: "", level: 4 } },
+    { label: "Numbered Steps", block: { type: "steps", items: [""] } },
+    { label: "Bullet List", block: { type: "bullets", items: [""] } },
+    { label: "Callout (Info)", block: { type: "callout", variant: "info", text: "" } },
+    { label: "Callout (Warning)", block: { type: "callout", variant: "warning", text: "" } },
+    { label: "Callout (Danger)", block: { type: "callout", variant: "danger", text: "" } },
+    { label: "Policy Box", block: { type: "policy-box", label: "", items: [""] } },
+    { label: "Message Template", block: { type: "template", text: "" } },
+    { label: "Grid (Systems)", block: { type: "grid", style: "systems", items: [{ name: "" }] } },
+    { label: "Grid (Vendors)", block: { type: "grid", style: "vendors", items: [{ name: "" }] } },
+  ];
+
+  if (!open) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen(true)}
+        className="w-full border-dashed text-muted-foreground"
+        data-testid="button-add-block"
+      >
+        <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Block
+      </Button>
+    );
+  }
+
+  return (
+    <Card className="p-3 border-dashed" data-testid="block-type-picker">
+      <div className="text-xs font-medium text-muted-foreground mb-2">Choose block type:</div>
+      <div className="flex flex-wrap gap-1.5">
+        {templates.map((t) => (
+          <Button
+            key={t.label}
+            variant="outline"
+            size="sm"
+            className="text-xs h-7"
+            onClick={() => { onAdd(t.block); setOpen(false); }}
+            data-testid={`button-add-${t.label.toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
+          >
+            {t.label}
+          </Button>
+        ))}
+        <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </Card>
+  );
 }
 
 export default function PoliciesPage() {
@@ -32,7 +496,7 @@ export default function PoliciesPage() {
   const isAdmin = role === "Administrator";
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editContent, setEditContent] = useState("");
+  const [editBlocks, setEditBlocks] = useState<Block[]>([]);
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -43,7 +507,7 @@ export default function PoliciesPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, content }: { id: number; content: string }) => {
+    mutationFn: async ({ id, content }: { id: number; content: Block[] }) => {
       const res = await apiRequest("PATCH", `/api/policies/${id}`, { content });
       return res.json();
     },
@@ -102,23 +566,35 @@ export default function PoliciesPage() {
     return () => observer.disconnect();
   }, [sections]);
 
-  const scrollToSection = (slug: string) => {
+  const scrollToSection = useCallback((slug: string) => {
     const el = sectionRefs.current[slug];
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
       setTocOpen(false);
     }
-  };
+  }, []);
 
-  const handleEdit = (section: PolicySection) => {
+  const handleEdit = useCallback((section: PolicySection) => {
     setEditingId(section.id);
-    setEditContent(section.content);
-  };
+    setEditBlocks(parseBlocks(section.content));
+  }, []);
 
-  const handleSave = () => {
+  const handleSave = useCallback(() => {
     if (editingId === null) return;
-    updateMutation.mutate({ id: editingId, content: editContent });
-  };
+    updateMutation.mutate({ id: editingId, content: editBlocks });
+  }, [editingId, editBlocks, updateMutation]);
+
+  const updateBlock = useCallback((index: number, updated: Block) => {
+    setEditBlocks((prev) => prev.map((b, i) => (i === index ? updated : b)));
+  }, []);
+
+  const removeBlock = useCallback((index: number) => {
+    setEditBlocks((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const addBlock = useCallback((block: Block) => {
+    setEditBlocks((prev) => [...prev, block]);
+  }, []);
 
   if (isLoading) {
     return (
@@ -130,9 +606,6 @@ export default function PoliciesPage() {
 
   return (
     <div className="flex h-full overflow-hidden" data-testid="page-policies">
-      <style>{policyStyles}</style>
-
-      {/* Desktop TOC */}
       <aside className="hidden lg:flex flex-col w-64 border-r bg-muted/30 overflow-y-auto shrink-0">
         <div className="p-4 border-b">
           <div className="flex items-center gap-2 mb-3">
@@ -187,9 +660,7 @@ export default function PoliciesPage() {
         </nav>
       </aside>
 
-      {/* Main Content */}
       <div ref={contentRef} className="flex-1 overflow-y-auto">
-        {/* Mobile TOC */}
         <div className="lg:hidden sticky top-0 z-10 bg-background border-b">
           <div className="p-3">
             <div className="relative mb-2">
@@ -240,7 +711,6 @@ export default function PoliciesPage() {
           )}
         </div>
 
-        {/* Page Header */}
         <div className="max-w-4xl mx-auto px-4 md:px-8 lg:px-12">
           <div className="py-8 md:py-12 border-b mb-8">
             <div className="text-[11px] font-semibold tracking-[1.5px] uppercase text-amber-600 mb-3">
@@ -258,83 +728,92 @@ export default function PoliciesPage() {
             </p>
           </div>
 
-          {/* Sections */}
           {CATEGORY_ORDER.map((cat) => {
             const items = (grouped[cat] || []).filter((s) => filteredSlugs.has(s.slug) || !searchQuery);
             if (items.length === 0) return null;
             return (
               <div key={cat}>
-                {items.map((section) => (
-                  <section
-                    key={section.id}
-                    ref={(el) => { sectionRefs.current[section.slug] = el; }}
-                    data-slug={section.slug}
-                    className="policy-section mb-12 scroll-mt-20"
-                    data-testid={`section-${section.slug}`}
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-5">
-                      <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[#1C2B1A] dark:text-foreground">
-                        <span className="w-1 h-6 bg-amber-500 rounded-sm flex-shrink-0" />
-                        {section.title}
-                      </h2>
-                      {isAdmin && editingId !== section.id && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(section)}
-                          className="text-muted-foreground hover:text-foreground shrink-0"
-                          data-testid={`button-edit-${section.slug}`}
-                        >
-                          <Pencil className="w-3.5 h-3.5 mr-1" />
-                          Edit
-                        </Button>
-                      )}
-                    </div>
+                {items.map((section) => {
+                  const blocks = parseBlocks(section.content);
+                  const isEditing = editingId === section.id;
 
-                    {editingId === section.id ? (
-                      <div className="space-y-3">
-                        <Textarea
-                          value={editContent}
-                          onChange={(e) => setEditContent(e.target.value)}
-                          rows={20}
-                          className="font-mono text-xs"
-                          data-testid={`textarea-edit-${section.slug}`}
-                        />
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="sm"
-                            onClick={handleSave}
-                            disabled={updateMutation.isPending}
-                            data-testid={`button-save-${section.slug}`}
-                          >
-                            <Save className="w-3.5 h-3.5 mr-1" />
-                            {updateMutation.isPending ? "Saving..." : "Save"}
-                          </Button>
+                  return (
+                    <section
+                      key={section.id}
+                      ref={(el) => { sectionRefs.current[section.slug] = el; }}
+                      data-slug={section.slug}
+                      className="mb-12 scroll-mt-20"
+                      data-testid={`section-${section.slug}`}
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-5">
+                        <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[#1C2B1A] dark:text-foreground">
+                          <span className="w-1 h-6 bg-amber-500 rounded-sm flex-shrink-0" />
+                          {section.title}
+                        </h2>
+                        {isAdmin && !isEditing && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => setEditingId(null)}
-                            data-testid={`button-cancel-${section.slug}`}
+                            onClick={() => handleEdit(section)}
+                            className="text-muted-foreground hover:text-foreground shrink-0"
+                            data-testid={`button-edit-${section.slug}`}
                           >
-                            <X className="w-3.5 h-3.5 mr-1" />
-                            Cancel
+                            <Pencil className="w-3.5 h-3.5 mr-1" />
+                            Edit
                           </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="policy-content">
-                        <div dangerouslySetInnerHTML={{ __html: section.content }} />
-                        {section.updatedAt && (
-                          <div className="mt-4 flex items-center gap-1.5 text-[11px] text-muted-foreground/60">
-                            <Clock className="w-3 h-3" />
-                            Last updated {section.updatedAt}
-                            {section.updatedBy && ` by ${section.updatedBy}`}
-                          </div>
                         )}
                       </div>
-                    )}
-                  </section>
-                ))}
+
+                      {isEditing ? (
+                        <div className="space-y-3">
+                          {editBlocks.map((block, i) => (
+                            <BlockEditor
+                              key={i}
+                              block={block}
+                              index={i}
+                              onChange={(updated) => updateBlock(i, updated)}
+                              onRemove={() => removeBlock(i)}
+                            />
+                          ))}
+                          <AddBlockButton onAdd={addBlock} />
+                          <div className="flex items-center gap-2 pt-2 border-t">
+                            <Button
+                              size="sm"
+                              onClick={handleSave}
+                              disabled={updateMutation.isPending}
+                              data-testid={`button-save-${section.slug}`}
+                            >
+                              <Save className="w-3.5 h-3.5 mr-1" />
+                              {updateMutation.isPending ? "Saving..." : "Save"}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setEditingId(null)}
+                              data-testid={`button-cancel-${section.slug}`}
+                            >
+                              <X className="w-3.5 h-3.5 mr-1" />
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          {blocks.map((block, i) => (
+                            <BlockRenderer key={i} block={block} />
+                          ))}
+                          {section.updatedAt && (
+                            <div className="mt-4 flex items-center gap-1.5 text-[11px] text-muted-foreground/60">
+                              <Clock className="w-3 h-3" />
+                              Last updated {section.updatedAt}
+                              {section.updatedBy && ` by ${section.updatedBy}`}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
               </div>
             );
           })}
@@ -343,285 +822,3 @@ export default function PoliciesPage() {
     </div>
   );
 }
-
-const policyStyles = `
-  .policy-content p {
-    font-size: 14.5px;
-    line-height: 1.75;
-    margin-bottom: 12px;
-  }
-
-  .policy-content code {
-    font-family: ui-monospace, monospace;
-    font-size: 12.5px;
-    background: hsl(var(--muted));
-    padding: 2px 6px;
-    border-radius: 4px;
-  }
-
-  .policy-content .sub-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: hsl(var(--foreground));
-    margin: 24px 0 10px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid hsl(var(--border));
-  }
-
-  .policy-content .sub-sub {
-    font-size: 13px;
-    font-weight: 600;
-    color: #B5741A;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    margin: 18px 0 8px;
-  }
-
-  .policy-content .steps {
-    counter-reset: step;
-    list-style: none;
-    padding: 0;
-    margin: 12px 0;
-  }
-
-  .policy-content .steps li {
-    counter-increment: step;
-    display: flex;
-    gap: 14px;
-    margin-bottom: 12px;
-    font-size: 14px;
-    line-height: 1.65;
-    align-items: flex-start;
-  }
-
-  .policy-content .steps li::before {
-    content: counter(step);
-    min-width: 24px;
-    height: 24px;
-    background: #1C2B1A;
-    color: white;
-    font-size: 11px;
-    font-weight: 600;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  .dark .policy-content .steps li::before {
-    background: hsl(var(--primary));
-  }
-
-  .policy-content .steps.compact li {
-    margin-bottom: 8px;
-  }
-
-  .policy-content .bullets {
-    list-style: none;
-    padding: 0;
-    margin: 10px 0;
-  }
-
-  .policy-content .bullets li {
-    padding: 6px 0 6px 20px;
-    position: relative;
-    font-size: 14px;
-    line-height: 1.65;
-  }
-
-  .policy-content .bullets li::before {
-    content: '▸';
-    position: absolute;
-    left: 0;
-    color: #B5741A;
-    font-size: 11px;
-    top: 8px;
-  }
-
-  .policy-content .callout {
-    border-radius: 10px;
-    padding: 16px 20px;
-    margin: 16px 0;
-    font-size: 13.5px;
-    line-height: 1.65;
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-  }
-
-  .policy-content .callout-icon {
-    flex-shrink: 0;
-    font-size: 16px;
-    margin-top: 1px;
-  }
-
-  .policy-content .callout.warning {
-    background: #FEF3E2;
-    border: 1px solid #F5CFA0;
-    color: #7A4A10;
-  }
-
-  .policy-content .callout.info {
-    background: #EDF4EC;
-    border: 1px solid #B8D4B5;
-    color: #2D4A2A;
-  }
-
-  .policy-content .callout.danger {
-    background: #FEF2F2;
-    border: 1px solid #FECACA;
-    color: #7F1D1D;
-  }
-
-  .dark .policy-content .callout.warning {
-    background: hsl(30 50% 15%);
-    border-color: hsl(30 40% 30%);
-    color: hsl(30 70% 70%);
-  }
-
-  .dark .policy-content .callout.info {
-    background: hsl(120 20% 15%);
-    border-color: hsl(120 20% 30%);
-    color: hsl(120 30% 70%);
-  }
-
-  .dark .policy-content .callout.danger {
-    background: hsl(0 30% 15%);
-    border-color: hsl(0 30% 30%);
-    color: hsl(0 50% 70%);
-  }
-
-  .policy-content .policy-box {
-    background: #1C2B1A;
-    color: #F5F0E8;
-    border-radius: 12px;
-    padding: 24px 28px;
-    margin: 16px 0;
-  }
-
-  .policy-content .policy-box .policy-label {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: #E8A83A;
-    margin-bottom: 10px;
-  }
-
-  .policy-content .policy-box p {
-    color: rgba(245, 240, 232, 0.85);
-    font-size: 14px;
-    margin-bottom: 8px;
-  }
-
-  .policy-content .policy-box p:last-child {
-    margin-bottom: 0;
-  }
-
-  .policy-content .sys-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin: 12px 0;
-  }
-
-  @media (max-width: 768px) {
-    .policy-content .sys-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (max-width: 480px) {
-    .policy-content .sys-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .policy-content .sys-card {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    border-radius: 10px;
-    padding: 14px 16px;
-  }
-
-  .policy-content .sys-name {
-    font-weight: 600;
-    font-size: 13px;
-    color: hsl(var(--foreground));
-    margin-bottom: 3px;
-  }
-
-  .policy-content .sys-desc {
-    font-size: 11.5px;
-    color: hsl(var(--muted-foreground));
-    line-height: 1.4;
-  }
-
-  .policy-content .vendor-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin: 12px 0;
-  }
-
-  @media (max-width: 640px) {
-    .policy-content .vendor-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .policy-content .vendor-tag {
-    background: hsl(var(--muted));
-    border: 1px solid hsl(var(--border));
-    border-radius: 8px;
-    padding: 10px 14px;
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .policy-content .vendor-num {
-    font-size: 10px;
-    font-family: ui-monospace, monospace;
-    color: hsl(var(--muted-foreground));
-    display: block;
-    margin-bottom: 2px;
-  }
-
-  .policy-content .card {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    border-radius: 12px;
-    padding: 24px;
-    margin-bottom: 16px;
-  }
-
-  .policy-content .card-title {
-    font-weight: 600;
-    font-size: 14px;
-    margin-bottom: 12px;
-  }
-
-  .policy-content .message-template {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    border-left: 3px solid hsl(var(--muted-foreground));
-    border-radius: 0 10px 10px 0;
-    padding: 16px 20px;
-    font-size: 13.5px;
-    line-height: 1.7;
-    margin: 12px 0;
-    font-style: italic;
-  }
-
-  .policy-content a {
-    color: #B5741A;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .policy-content a:hover {
-    color: #8A5A14;
-  }
-`;
