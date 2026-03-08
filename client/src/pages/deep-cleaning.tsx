@@ -63,8 +63,16 @@ export default function DeepCleaningPage() {
   const [editForm, setEditForm] = useState<Record<string, any>>({});
 
   const [completeRow, setCompleteRow] = useState<DeepClean | null>(null);
-  const [completeForm, setCompleteForm] = useState<{ cleanType: string; startDate: string; endDate: string; notes: string }>({
-    cleanType: "Deep Clean", startDate: "", endDate: "", notes: "",
+  const [completeForm, setCompleteForm] = useState<{
+    deepClean: { startDate: string; endDate: string };
+    hotTubWash: { endDate: string };
+    windowClean: { endDate: string };
+    notes: string;
+  }>({
+    deepClean: { startDate: "", endDate: "" },
+    hotTubWash: { endDate: "" },
+    windowClean: { endDate: "" },
+    notes: "",
   });
 
   const [completedSearch, setCompletedSearch] = useState("");
@@ -179,7 +187,12 @@ export default function DeepCleaningPage() {
 
   function openComplete(row: DeepClean) {
     setCompleteRow(row);
-    setCompleteForm({ cleanType: "Deep Clean", startDate: "", endDate: "", notes: "" });
+    setCompleteForm({
+      deepClean: { startDate: "", endDate: "" },
+      hotTubWash: { endDate: "" },
+      windowClean: { endDate: "" },
+      notes: "",
+    });
   }
 
   function handleSaveEdit() {
@@ -189,11 +202,18 @@ export default function DeepCleaningPage() {
 
   function handleComplete() {
     if (!completeRow) return;
-    if (!completeForm.endDate) {
-      toast({ title: "Required", description: "End/completion date is required.", variant: "destructive" });
+    const hasDeepClean = !!completeForm.deepClean.endDate;
+    const hasHotTub = !!completeForm.hotTubWash.endDate;
+    const hasWindow = !!completeForm.windowClean.endDate;
+    if (!hasDeepClean && !hasHotTub && !hasWindow) {
+      toast({ title: "Required", description: "Enter at least one completion date.", variant: "destructive" });
       return;
     }
-    completeMutation.mutate({ id: completeRow.id, data: completeForm });
+    const cleans: { cleanType: string; startDate?: string; endDate: string }[] = [];
+    if (hasDeepClean) cleans.push({ cleanType: "Deep Clean", startDate: completeForm.deepClean.startDate || undefined, endDate: completeForm.deepClean.endDate });
+    if (hasHotTub) cleans.push({ cleanType: "Hot Tub Wash", endDate: completeForm.hotTubWash.endDate });
+    if (hasWindow) cleans.push({ cleanType: "Window Clean", endDate: completeForm.windowClean.endDate });
+    completeMutation.mutate({ id: completeRow.id, data: { cleans, notes: completeForm.notes } });
   }
 
   if (isLoading) {
@@ -570,37 +590,50 @@ export default function DeepCleaningPage() {
       </Dialog>
 
       <Dialog open={!!completeRow} onOpenChange={open => { if (!open) setCompleteRow(null); }}>
-        <DialogContent className="max-w-md" data-testid="dialog-complete">
+        <DialogContent className="max-w-2xl" data-testid="dialog-complete">
           <DialogHeader>
             <DialogTitle>Mark Complete — {completeRow?.cabinName}</DialogTitle>
-            <DialogDescription>Record a completed clean for this cabin.</DialogDescription>
+            <DialogDescription>Fill in dates for completed cleans. Leave dates blank for any type not completed.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label className="text-xs">Clean Type</Label>
-              <Select value={completeForm.cleanType} onValueChange={v => setCompleteForm(f => ({ ...f, cleanType: v }))}>
-                <SelectTrigger className="h-8 text-xs" data-testid="select-complete-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CLEAN_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {completeForm.cleanType === "Deep Clean" && (
-              <div>
-                <Label className="text-xs">Start Date</Label>
-                <Input type="date" className="h-8 text-xs" value={completeForm.startDate} onChange={e => setCompleteForm(f => ({ ...f, startDate: e.target.value }))} data-testid="input-complete-start" />
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-3 p-3 rounded-lg border bg-muted/30" data-testid="complete-deep-clean">
+              <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Droplets className="w-3.5 h-3.5 text-[hsl(28,31%,46%)]" />
+                Deep Clean
               </div>
-            )}
-            <div>
-              <Label className="text-xs">{completeForm.cleanType === "Deep Clean" ? "End Date" : "Completion Date"}</Label>
-              <Input type="date" className="h-8 text-xs" value={completeForm.endDate} onChange={e => setCompleteForm(f => ({ ...f, endDate: e.target.value }))} data-testid="input-complete-end" />
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Start Date</Label>
+                <Input type="date" className="h-8 text-xs" value={completeForm.deepClean.startDate} onChange={e => setCompleteForm(f => ({ ...f, deepClean: { ...f.deepClean, startDate: e.target.value } }))} data-testid="input-complete-dc-start" />
+              </div>
+              <div>
+                <Label className="text-[11px] text-muted-foreground">End Date</Label>
+                <Input type="date" className="h-8 text-xs" value={completeForm.deepClean.endDate} onChange={e => setCompleteForm(f => ({ ...f, deepClean: { ...f.deepClean, endDate: e.target.value } }))} data-testid="input-complete-dc-end" />
+              </div>
             </div>
-            <div>
-              <Label className="text-xs">Notes (optional)</Label>
-              <Textarea className="text-xs resize-none" rows={3} value={completeForm.notes} onChange={e => setCompleteForm(f => ({ ...f, notes: e.target.value }))} data-testid="input-complete-notes" />
+            <div className="space-y-3 p-3 rounded-lg border bg-muted/30" data-testid="complete-hot-tub">
+              <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Droplets className="w-3.5 h-3.5 text-[hsl(28,31%,46%)]" />
+                Hot Tub Wash
+              </div>
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Completion Date</Label>
+                <Input type="date" className="h-8 text-xs" value={completeForm.hotTubWash.endDate} onChange={e => setCompleteForm(f => ({ ...f, hotTubWash: { endDate: e.target.value } }))} data-testid="input-complete-ht-end" />
+              </div>
             </div>
+            <div className="space-y-3 p-3 rounded-lg border bg-muted/30" data-testid="complete-window">
+              <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Droplets className="w-3.5 h-3.5 text-[hsl(28,31%,46%)]" />
+                Window Clean
+              </div>
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Completion Date</Label>
+                <Input type="date" className="h-8 text-xs" value={completeForm.windowClean.endDate} onChange={e => setCompleteForm(f => ({ ...f, windowClean: { endDate: e.target.value } }))} data-testid="input-complete-wc-end" />
+              </div>
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">Notes (optional)</Label>
+            <Textarea className="text-xs resize-none" rows={2} value={completeForm.notes} onChange={e => setCompleteForm(f => ({ ...f, notes: e.target.value }))} data-testid="input-complete-notes" />
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setCompleteRow(null)} data-testid="button-cancel-complete">Cancel</Button>

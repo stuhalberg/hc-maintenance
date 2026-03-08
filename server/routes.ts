@@ -2589,53 +2589,81 @@ INSTRUCTIONS:
 
   app.post("/api/deep-cleans/:id/complete", requireAdminOrSuperUser, async (req, res) => {
     const id = parseInt(req.params.id);
-    const { cleanType, startDate, endDate, notes } = req.body;
-    if (!cleanType || !["Deep Clean", "Hot Tub Wash", "Window Clean"].includes(cleanType)) {
-      return res.status(400).json({ message: "cleanType must be Deep Clean, Hot Tub Wash, or Window Clean" });
-    }
+    const { cleans, notes, cleanType, startDate, endDate } = req.body;
+
     const [record] = await db.select().from(deepCleans).where(eq(deepCleans.id, id));
     if (!record) return res.status(404).json({ message: "Not found" });
 
     const now = new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" }).replace(" ", "T");
     const completedBy = req.session?.userEmail || "unknown";
 
-    const [completed] = await db.insert(completedCleans).values({
-      deepCleanId: id,
-      cabinId: record.cabinId,
-      cabinName: record.cabinName,
-      cleanType,
-      startDate: startDate || null,
-      endDate: endDate || null,
-      notes: notes || null,
-      completedAt: now,
-      completedBy,
-    }).returning();
-
-    const dcUpdates: Record<string, any> = {};
-    if (cleanType === "Deep Clean") {
-      dcUpdates.lastDeepCleanStart = startDate || null;
-      dcUpdates.lastDeepCleanEnd = endDate || null;
-      dcUpdates.nextDeepCleanStart = null;
-      dcUpdates.nextDeepCleanEnd = null;
-      dcUpdates.deepCleanStatus = "Not Scheduled";
-      if (endDate) {
-        const d = new Date(endDate);
-        d.setDate(d.getDate() + 180);
-        dcUpdates.approxNext = d.toISOString().slice(0, 10);
+    const cleanList: { cleanType: string; startDate?: string; endDate: string }[] = [];
+    if (Array.isArray(cleans)) {
+      for (const c of cleans) {
+        if (!c.cleanType || !["Deep Clean", "Hot Tub Wash", "Window Clean"].includes(c.cleanType)) {
+          return res.status(400).json({ message: "Each clean must have a valid cleanType" });
+        }
+        if (!c.endDate) {
+          return res.status(400).json({ message: `End date required for ${c.cleanType}` });
+        }
+        cleanList.push(c);
       }
-    } else if (cleanType === "Hot Tub Wash") {
-      dcUpdates.lastHotTubWash = endDate || null;
-      dcUpdates.nextHotTubWash = null;
-      dcUpdates.hotTubWashStatus = "Not Scheduled";
-    } else if (cleanType === "Window Clean") {
-      dcUpdates.lastWindowClean = endDate || null;
-      dcUpdates.nextWindowClean = null;
-      dcUpdates.windowCleanStatus = "Not Scheduled";
+    } else if (cleanType) {
+      if (!["Deep Clean", "Hot Tub Wash", "Window Clean"].includes(cleanType)) {
+        return res.status(400).json({ message: "cleanType must be Deep Clean, Hot Tub Wash, or Window Clean" });
+      }
+      cleanList.push({ cleanType, startDate, endDate });
     }
 
-    await db.update(deepCleans).set(dcUpdates).where(eq(deepCleans.id, id));
-    audit(completedBy, `Completed ${cleanType} for ${record.cabinName}`);
-    res.json(completed);
+    if (cleanList.length === 0) {
+      return res.status(400).json({ message: "At least one clean type is required" });
+    }
+
+    const results = [];
+    const dcUpdates: Record<string, any> = {};
+
+    for (const clean of cleanList) {
+      const [completed] = await db.insert(completedCleans).values({
+        deepCleanId: id,
+        cabinId: record.cabinId,
+        cabinName: record.cabinName,
+        cleanType: clean.cleanType,
+        startDate: clean.startDate || null,
+        endDate: clean.endDate || null,
+        notes: notes || null,
+        completedAt: now,
+        completedBy,
+      }).returning();
+      results.push(completed);
+
+      if (clean.cleanType === "Deep Clean") {
+        dcUpdates.lastDeepCleanStart = clean.startDate || null;
+        dcUpdates.lastDeepCleanEnd = clean.endDate || null;
+        dcUpdates.nextDeepCleanStart = null;
+        dcUpdates.nextDeepCleanEnd = null;
+        dcUpdates.deepCleanStatus = "Not Scheduled";
+        if (clean.endDate) {
+          const d = new Date(clean.endDate);
+          d.setDate(d.getDate() + 180);
+          dcUpdates.approxNext = d.toISOString().slice(0, 10);
+        }
+      } else if (clean.cleanType === "Hot Tub Wash") {
+        dcUpdates.lastHotTubWash = clean.endDate || null;
+        dcUpdates.nextHotTubWash = null;
+        dcUpdates.hotTubWashStatus = "Not Scheduled";
+      } else if (clean.cleanType === "Window Clean") {
+        dcUpdates.lastWindowClean = clean.endDate || null;
+        dcUpdates.nextWindowClean = null;
+        dcUpdates.windowCleanStatus = "Not Scheduled";
+      }
+    }
+
+    if (Object.keys(dcUpdates).length > 0) {
+      await db.update(deepCleans).set(dcUpdates).where(eq(deepCleans.id, id));
+    }
+    const typeNames = cleanList.map(c => c.cleanType).join(", ");
+    audit(completedBy, `Completed ${typeNames} for ${record.cabinName}`);
+    res.json(results.length === 1 ? results[0] : results);
   });
 
   app.get("/api/completed-cleans", requireAdminOrSuperUser, async (_req, res) => {
