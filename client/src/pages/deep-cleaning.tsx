@@ -64,15 +64,13 @@ export default function DeepCleaningPage() {
 
   const [completeRow, setCompleteRow] = useState<DeepClean | null>(null);
   const [completeForm, setCompleteForm] = useState<{
-    deepClean: { startDate: string; endDate: string };
-    hotTubWash: { endDate: string };
-    windowClean: { endDate: string };
-    notes: string;
+    deepClean: { startDate: string; endDate: string; notes: string };
+    hotTubWash: { endDate: string; notes: string };
+    windowClean: { endDate: string; notes: string };
   }>({
-    deepClean: { startDate: "", endDate: "" },
-    hotTubWash: { endDate: "" },
-    windowClean: { endDate: "" },
-    notes: "",
+    deepClean: { startDate: "", endDate: "", notes: "" },
+    hotTubWash: { endDate: "", notes: "" },
+    windowClean: { endDate: "", notes: "" },
   });
 
   const [completedSearch, setCompletedSearch] = useState("");
@@ -188,10 +186,9 @@ export default function DeepCleaningPage() {
   function openComplete(row: DeepClean) {
     setCompleteRow(row);
     setCompleteForm({
-      deepClean: { startDate: "", endDate: "" },
-      hotTubWash: { endDate: "" },
-      windowClean: { endDate: "" },
-      notes: "",
+      deepClean: { startDate: "", endDate: "", notes: "" },
+      hotTubWash: { endDate: "", notes: "" },
+      windowClean: { endDate: "", notes: "" },
     });
   }
 
@@ -209,11 +206,11 @@ export default function DeepCleaningPage() {
       toast({ title: "Required", description: "Enter at least one completion date.", variant: "destructive" });
       return;
     }
-    const cleans: { cleanType: string; startDate?: string; endDate: string }[] = [];
-    if (hasDeepClean) cleans.push({ cleanType: "Deep Clean", startDate: completeForm.deepClean.startDate || undefined, endDate: completeForm.deepClean.endDate });
-    if (hasHotTub) cleans.push({ cleanType: "Hot Tub Wash", endDate: completeForm.hotTubWash.endDate });
-    if (hasWindow) cleans.push({ cleanType: "Window Clean", endDate: completeForm.windowClean.endDate });
-    completeMutation.mutate({ id: completeRow.id, data: { cleans, notes: completeForm.notes } });
+    const cleans: { cleanType: string; startDate?: string; endDate: string; notes?: string }[] = [];
+    if (hasDeepClean) cleans.push({ cleanType: "Deep Clean", startDate: completeForm.deepClean.startDate || undefined, endDate: completeForm.deepClean.endDate, notes: completeForm.deepClean.notes || undefined });
+    if (hasHotTub) cleans.push({ cleanType: "Hot Tub Wash", endDate: completeForm.hotTubWash.endDate, notes: completeForm.hotTubWash.notes || undefined });
+    if (hasWindow) cleans.push({ cleanType: "Window Clean", endDate: completeForm.windowClean.endDate, notes: completeForm.windowClean.notes || undefined });
+    completeMutation.mutate({ id: completeRow.id, data: { cleans } });
   }
 
   if (isLoading) {
@@ -609,6 +606,10 @@ export default function DeepCleaningPage() {
                 <Label className="text-[11px] text-muted-foreground">End Date</Label>
                 <Input type="date" className="h-8 text-xs" value={completeForm.deepClean.endDate} onChange={e => setCompleteForm(f => ({ ...f, deepClean: { ...f.deepClean, endDate: e.target.value } }))} data-testid="input-complete-dc-end" />
               </div>
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Notes</Label>
+                <Textarea className="text-xs resize-none" rows={2} value={completeForm.deepClean.notes} onChange={e => setCompleteForm(f => ({ ...f, deepClean: { ...f.deepClean, notes: e.target.value } }))} data-testid="input-complete-dc-notes" />
+              </div>
             </div>
             <div className="space-y-3 p-3 rounded-lg border bg-muted/30" data-testid="complete-hot-tub">
               <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -617,7 +618,11 @@ export default function DeepCleaningPage() {
               </div>
               <div>
                 <Label className="text-[11px] text-muted-foreground">Completion Date</Label>
-                <Input type="date" className="h-8 text-xs" value={completeForm.hotTubWash.endDate} onChange={e => setCompleteForm(f => ({ ...f, hotTubWash: { endDate: e.target.value } }))} data-testid="input-complete-ht-end" />
+                <Input type="date" className="h-8 text-xs" value={completeForm.hotTubWash.endDate} onChange={e => setCompleteForm(f => ({ ...f, hotTubWash: { ...f.hotTubWash, endDate: e.target.value } }))} data-testid="input-complete-ht-end" />
+              </div>
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Notes</Label>
+                <Textarea className="text-xs resize-none" rows={2} value={completeForm.hotTubWash.notes} onChange={e => setCompleteForm(f => ({ ...f, hotTubWash: { ...f.hotTubWash, notes: e.target.value } }))} data-testid="input-complete-ht-notes" />
               </div>
             </div>
             <div className="space-y-3 p-3 rounded-lg border bg-muted/30" data-testid="complete-window">
@@ -627,13 +632,13 @@ export default function DeepCleaningPage() {
               </div>
               <div>
                 <Label className="text-[11px] text-muted-foreground">Completion Date</Label>
-                <Input type="date" className="h-8 text-xs" value={completeForm.windowClean.endDate} onChange={e => setCompleteForm(f => ({ ...f, windowClean: { endDate: e.target.value } }))} data-testid="input-complete-wc-end" />
+                <Input type="date" className="h-8 text-xs" value={completeForm.windowClean.endDate} onChange={e => setCompleteForm(f => ({ ...f, windowClean: { ...f.windowClean, endDate: e.target.value } }))} data-testid="input-complete-wc-end" />
+              </div>
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Notes</Label>
+                <Textarea className="text-xs resize-none" rows={2} value={completeForm.windowClean.notes} onChange={e => setCompleteForm(f => ({ ...f, windowClean: { ...f.windowClean, notes: e.target.value } }))} data-testid="input-complete-wc-notes" />
               </div>
             </div>
-          </div>
-          <div>
-            <Label className="text-xs">Notes (optional)</Label>
-            <Textarea className="text-xs resize-none" rows={2} value={completeForm.notes} onChange={e => setCompleteForm(f => ({ ...f, notes: e.target.value }))} data-testid="input-complete-notes" />
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setCompleteRow(null)} data-testid="button-cancel-complete">Cancel</Button>

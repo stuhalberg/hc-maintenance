@@ -2589,7 +2589,7 @@ INSTRUCTIONS:
 
   app.post("/api/deep-cleans/:id/complete", requireAdminOrSuperUser, async (req, res) => {
     const id = parseInt(req.params.id);
-    const { cleans, notes, cleanType, startDate, endDate } = req.body;
+    const { cleans, notes: sharedNotes, cleanType, startDate, endDate } = req.body;
 
     const [record] = await db.select().from(deepCleans).where(eq(deepCleans.id, id));
     if (!record) return res.status(404).json({ message: "Not found" });
@@ -2597,7 +2597,7 @@ INSTRUCTIONS:
     const now = new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" }).replace(" ", "T");
     const completedBy = req.session?.userEmail || "unknown";
 
-    const cleanList: { cleanType: string; startDate?: string; endDate: string }[] = [];
+    const cleanList: { cleanType: string; startDate?: string; endDate: string; notes?: string }[] = [];
     if (Array.isArray(cleans)) {
       for (const c of cleans) {
         if (!c.cleanType || !["Deep Clean", "Hot Tub Wash", "Window Clean"].includes(c.cleanType)) {
@@ -2612,7 +2612,7 @@ INSTRUCTIONS:
       if (!["Deep Clean", "Hot Tub Wash", "Window Clean"].includes(cleanType)) {
         return res.status(400).json({ message: "cleanType must be Deep Clean, Hot Tub Wash, or Window Clean" });
       }
-      cleanList.push({ cleanType, startDate, endDate });
+      cleanList.push({ cleanType, startDate, endDate, notes: sharedNotes });
     }
 
     if (cleanList.length === 0) {
@@ -2630,7 +2630,7 @@ INSTRUCTIONS:
         cleanType: clean.cleanType,
         startDate: clean.startDate || null,
         endDate: clean.endDate || null,
-        notes: notes || null,
+        notes: clean.notes || null,
         completedAt: now,
         completedBy,
       }).returning();
