@@ -59,6 +59,7 @@ export const validationRecurringTasks = pgTable("validation_recurring_tasks", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   notes: text("notes"),
+  startDate: text("start_date"),
   recurrDays: integer("recurr_days").default(365),
   recurrencePattern: text("recurrence_pattern"),
 });
@@ -72,7 +73,6 @@ export const recurringMaintenance = pgTable("recurring_maintenance", {
   priority: text("priority").default("High"),
   status: text("status").default("Active"),
   lastDone: text("last_done"),
-  startDate: text("start_date"),
   recurrDays: integer("recurr_days").default(365),
   recurrencePattern: text("recurrence_pattern"),
 });

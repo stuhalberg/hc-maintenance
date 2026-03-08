@@ -43,7 +43,7 @@ import { ExportDialog } from "@/components/export-dialog";
 import type { RecurringMaintenance, Cabin, ValidationItem, RecurringTask } from "@shared/schema";
 import { type RecurrencePattern, parseRecurrencePattern, getNextDueDate, describePattern, patternToJson, defaultPattern } from "@shared/recurrence";
 
-type SortKey = "cabinId" | "cabinName" | "description" | "assignedTo" | "priority" | "status" | "startDate" | "lastDone" | "recurrDays" | "nextDue";
+type SortKey = "cabinId" | "cabinName" | "description" | "assignedTo" | "priority" | "status" | "lastDone" | "recurrDays" | "nextDue";
 type SortDir = "asc" | "desc";
 
 function MultiSelectFilter({ label, options, selected, onChange, testId }: {
@@ -262,8 +262,9 @@ function getItemPattern(item: RecurringMaintenance): RecurrencePattern | null {
   return parseRecurrencePattern(item.recurrencePattern, item.recurrDays);
 }
 
-function getItemNextDueDate(item: RecurringMaintenance): Date | null {
-  const anchor = item.startDate || item.lastDone;
+function getItemNextDueDate(item: RecurringMaintenance, taskLookup?: Record<number, RecurringTask>): Date | null {
+  const templateStartDate = item.recurringTaskId && taskLookup ? taskLookup[item.recurringTaskId]?.startDate : null;
+  const anchor = templateStartDate || item.lastDone;
   if (!anchor) return null;
   const pattern = getItemPattern(item);
   if (!pattern) return null;
@@ -417,7 +418,6 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
   const [status, setStatus] = useState("Active");
   const [recurrPattern, setRecurrPattern] = useState<RecurrencePattern>(defaultPattern());
   const [lastDone, setLastDone] = useState("");
-  const [startDate, setStartDate] = useState("");
 
   const { data: cabins = [] } = useQuery<Cabin[]>({ queryKey: ["/api/cabins"] });
   const { data: people = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/people"] });
@@ -446,7 +446,6 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
       const parsed = parseRecurrencePattern(editItem.recurrencePattern, editItem.recurrDays);
       setRecurrPattern(parsed || defaultPattern());
       setLastDone(editItem.lastDone || "");
-      setStartDate(editItem.startDate || "");
     } else if (open) {
       setCabinId("");
       setSelectedCabins([]);
@@ -458,7 +457,6 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
       setStatus("Active");
       setRecurrPattern(defaultPattern());
       setLastDone("");
-      setStartDate("");
     }
   }, [open, editItem]);
 
@@ -488,7 +486,6 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
           recurrDays: recurrPattern.type === "daily" ? recurrPattern.interval : null,
         };
         if (isAdmin) data.lastDone = lastDone || null;
-        data.startDate = startDate || null;
         return apiRequest("PATCH", `/api/recurring-maintenance/${editItem.id}`, data);
       }
 
@@ -525,7 +522,6 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
             assignedTo,
             priority,
             status,
-            startDate: startDate || null,
             recurrencePattern: taskInfo.pattern,
             recurrDays: taskInfo.recurrDays,
           });
@@ -657,10 +653,6 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
               <p className="text-[11px] text-muted-foreground mt-1">Schedule is managed from the recurring task template in Data Validation.</p>
             </div>
           )}
-          <div>
-            <Label>Starting Date</Label>
-            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} data-testid="input-recurring-startdate" />
-          </div>
           {isAdmin && editItem && (
             <div>
               <Label>Last Done</Label>
@@ -673,10 +665,10 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
   );
 }
 
-function RecurringDetailDialog({ item, open, onOpenChange, cabinLookup, getDaysUntilDue, recurringTasks }: {
+function RecurringDetailDialog({ item, open, onOpenChange, cabinLookup, getDaysUntilDue, recurringTasks, taskLookup }: {
   item: RecurringMaintenance | null; open: boolean; onOpenChange: (o: boolean) => void;
   cabinLookup: Record<string, string>; getDaysUntilDue: (item: RecurringMaintenance) => number | null;
-  recurringTasks: RecurringTask[];
+  recurringTasks: RecurringTask[]; taskLookup: Record<number, RecurringTask>;
 }) {
   if (!item) return null;
 
@@ -684,7 +676,7 @@ function RecurringDetailDialog({ item, open, onOpenChange, cabinLookup, getDaysU
   const isOverdue = daysUntilDue !== null && daysUntilDue < 0;
   const isDueSoon = daysUntilDue !== null && daysUntilDue >= 0 && daysUntilDue <= 14;
   const linkedTask = item.recurringTaskId ? recurringTasks.find((t) => t.id === item.recurringTaskId) : null;
-  const nextDueDateObj = getItemNextDueDate(item);
+  const nextDueDateObj = getItemNextDueDate(item, taskLookup);
   const nextDueDate = nextDueDateObj ? nextDueDateObj.toLocaleDateString() : null;
 
   return (
@@ -722,10 +714,6 @@ function RecurringDetailDialog({ item, open, onOpenChange, cabinLookup, getDaysU
             <div>
               <p className="text-xs text-muted-foreground font-medium">Schedule</p>
               <p className="text-sm" data-testid="text-recurring-detail-frequency">{getItemDescription(item)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Starting Date</p>
-              <p className="text-sm" data-testid="text-recurring-detail-startdate">{displayDate(item.startDate) || "—"}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium">Last Done</p>
@@ -774,7 +762,6 @@ const RECURRING_COLUMNS: ColumnDef[] = [
   { key: "assignedTo", label: "Person" },
   { key: "priority", label: "Priority" },
   { key: "status", label: "Status" },
-  { key: "startDate", label: "Starting Date" },
   { key: "lastDone", label: "Last Done" },
   { key: "recurrDays", label: "Schedule" },
   { key: "nextDue", label: "Next Due" },
@@ -904,6 +891,12 @@ export default function RecurringPage() {
     return map;
   }, [recurringTasks]);
 
+  const taskLookup = useMemo(() => {
+    const map: Record<number, RecurringTask> = {};
+    for (const t of recurringTasks) map[t.id] = t;
+    return map;
+  }, [recurringTasks]);
+
   const deleteMutation = useMutation({
     mutationFn: (id: number) => apiRequest("DELETE", `/api/recurring-maintenance/${id}`),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/recurring-maintenance"] }); setDeleteId(null); toast({ title: "Task deleted" }); },
@@ -946,7 +939,7 @@ export default function RecurringPage() {
   });
 
   const getDaysUntilDue = (item: RecurringMaintenance) => {
-    const nextDue = getItemNextDueDate(item);
+    const nextDue = getItemNextDueDate(item, taskLookup);
     if (!nextDue) return null;
     return Math.ceil((nextDue.getTime() - Date.now()) / 86400000);
   };
@@ -1021,11 +1014,10 @@ export default function RecurringPage() {
     { key: "assignedTo", header: "Person", getValue: (r: RecurringMaintenance) => r.assignedTo || "" },
     { key: "priority", header: "Priority", getValue: (r: RecurringMaintenance) => r.priority || "" },
     { key: "status", header: "Status", getValue: (r: RecurringMaintenance) => r.status || "" },
-    { key: "startDate", header: "Starting Date", getValue: (r: RecurringMaintenance) => displayDate(r.startDate) || "" },
     { key: "lastDone", header: "Last Done", getValue: (r: RecurringMaintenance) => displayDate(r.lastDone) || "" },
     { key: "recurrDays", header: "Schedule", getValue: (r: RecurringMaintenance) => getItemDescription(r) },
     { key: "nextDue", header: "Next Due", getValue: (r: RecurringMaintenance) => {
-      const nextDue = getItemNextDueDate(r);
+      const nextDue = getItemNextDueDate(r, taskLookup);
       if (!nextDue) return "";
       const days = Math.ceil((nextDue.getTime() - Date.now()) / 86400000);
       if (days < 0) return `${nextDue.toLocaleDateString()} (${Math.abs(days)}d overdue)`;
@@ -1119,7 +1111,6 @@ export default function RecurringPage() {
                     { value: "assignedTo", label: "Person" },
                     { value: "priority", label: "Priority" },
                     { value: "status", label: "Status" },
-                    { value: "startDate", label: "Starting Date" },
                     { value: "lastDone", label: "Last Done" },
                     { value: "recurrDays", label: "Schedule" },
                     { value: "nextDue", label: "Next Due" },
@@ -1231,7 +1222,7 @@ export default function RecurringPage() {
                   <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${STATUS_COLORS[item.status || "Active"]}`}>{item.status || "Active"}</Badge>
                   <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${PRIORITY_COLORS[item.priority || "High"]}`}>{item.priority || "High"}</Badge>
                   {(() => {
-                    const nextDue = getItemNextDueDate(item);
+                    const nextDue = getItemNextDueDate(item, taskLookup);
                     if (nextDue) {
                       const dateStr = nextDue.toLocaleDateString("en-US", { month: "short", day: "numeric" });
                       return (
@@ -1258,7 +1249,7 @@ export default function RecurringPage() {
                   </div>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
-                    <span>Start: {displayDate(item.startDate) || "—"} · Last done: {displayDate(item.lastDone) || "Never"}</span>
+                    <span>Last done: {displayDate(item.lastDone) || "Never"}</span>
                   </div>
                   {item.recurringTaskId && recurringTaskNotesLookup[item.recurringTaskId] && (
                     <div className="flex items-start gap-1 mt-0.5">
@@ -1336,7 +1327,6 @@ export default function RecurringPage() {
                   {colVis.isVisible("assignedTo") && <SortableHeader label="Person" sortKey="assignedTo" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="assignedTo" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("assignedTo") }} />}
                   {colVis.isVisible("priority") && <SortableHeader label="Priority" sortKey="priority" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="priority" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("priority") }} />}
                   {colVis.isVisible("status") && <SortableHeader label="Status" sortKey="status" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="status" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("status") }} />}
-                  {colVis.isVisible("startDate") && <SortableHeader label="Starting Date" sortKey="startDate" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="startDate" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("startDate") }} />}
                   {colVis.isVisible("lastDone") && <SortableHeader label="Last Done" sortKey="lastDone" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="lastDone" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("lastDone") }} />}
                   {colVis.isVisible("recurrDays") && <SortableHeader label="Schedule" sortKey="recurrDays" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="recurrDays" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("recurrDays") }} />}
                   {colVis.isVisible("nextDue") && <SortableHeader label="Next Due" sortKey="nextDue" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} colKey="nextDue" onResizeMouseDown={colResize.onMouseDown} onResizeDoubleClick={colResize.onDoubleClick} style={{ width: colResize.getWidth("nextDue") }} />}
@@ -1387,12 +1377,11 @@ export default function RecurringPage() {
                       {colVis.isVisible("assignedTo") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={item.assignedTo || ""} /></TableCell>}
                       {colVis.isVisible("priority") && <TableCell className="py-1.5"><Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${PRIORITY_COLORS[item.priority || "High"]}`}>{item.priority}</Badge></TableCell>}
                       {colVis.isVisible("status") && <TableCell className="py-1.5"><Badge variant="secondary" className={`text-[10px] px-1.5 py-0 no-default-hover-elevate no-default-active-elevate ${STATUS_COLORS[item.status || "Active"]}`}>{item.status}</Badge></TableCell>}
-                      {colVis.isVisible("startDate") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={displayDate(item.startDate) || "—"} /></TableCell>}
                       {colVis.isVisible("lastDone") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={displayDate(item.lastDone) || "Never"} /></TableCell>}
                       {colVis.isVisible("recurrDays") && <TableCell className="truncate-cell overflow-hidden py-1.5"><TruncatedCell text={getItemDescription(item)} /></TableCell>}
                       {colVis.isVisible("nextDue") && <TableCell className="py-1.5">
                         {(() => {
-                          const nextDue = getItemNextDueDate(item);
+                          const nextDue = getItemNextDueDate(item, taskLookup);
                           if (!nextDue) return <span className="text-[11px] text-muted-foreground">--</span>;
                           const dateStr = nextDue.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
                           return (
@@ -1462,6 +1451,7 @@ export default function RecurringPage() {
         cabinLookup={cabinLookup}
         getDaysUntilDue={getDaysUntilDue}
         recurringTasks={recurringTasks}
+        taskLookup={taskLookup}
       />
 
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
