@@ -925,23 +925,7 @@ export default function CommTemplatesPage() {
                       <div className="flex items-start justify-between gap-3 mb-5">
                         {isEditing ? (
                           <div className="flex items-center gap-3 flex-1">
-                            <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
-                            <Input
-                              value={editTitle}
-                              onChange={(e) => setEditTitle(e.target.value)}
-                              className="text-xl md:text-[22px] font-serif h-auto py-1 border-dashed"
-                              data-testid={`input-section-title-${section.slug}`}
-                            />
-                          </div>
-                        ) : (
-                          <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground">
-                            <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
-                            {section.title}
-                          </h2>
-                        )}
-                        {isAdmin && !isEditing && (
-                          <div className="flex items-center gap-1 shrink-0">
-                            <div className="flex flex-col gap-0.5 mr-1">
+                            <div className="flex flex-col gap-0.5">
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -963,17 +947,31 @@ export default function CommTemplatesPage() {
                                 <ArrowDown className="w-3 h-3" />
                               </Button>
                             </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEdit(section)}
-                              className="text-muted-foreground hover:text-foreground"
-                              data-testid={`button-edit-${section.slug}`}
-                            >
-                              <Pencil className="w-3.5 h-3.5 mr-1" />
-                              Edit
-                            </Button>
+                            <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
+                            <Input
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              className="text-xl md:text-[22px] font-serif h-auto py-1 border-dashed"
+                              data-testid={`input-section-title-${section.slug}`}
+                            />
                           </div>
+                        ) : (
+                          <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground">
+                            <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
+                            {section.title}
+                          </h2>
+                        )}
+                        {isAdmin && !isEditing && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEdit(section)}
+                            className="text-muted-foreground hover:text-foreground shrink-0"
+                            data-testid={`button-edit-${section.slug}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5 mr-1" />
+                            Edit
+                          </Button>
                         )}
                       </div>
 
