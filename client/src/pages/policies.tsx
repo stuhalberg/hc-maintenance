@@ -61,28 +61,28 @@ function useUserRole() {
 function BlockRenderer({ block }: { block: Block }) {
   switch (block.type) {
     case "paragraph":
-      return <p className="text-sm leading-relaxed text-foreground/85 mb-3" data-testid="block-paragraph">{block.text}</p>;
+      return <p className="text-xs leading-relaxed text-foreground/85 mb-2.5" data-testid="block-paragraph">{block.text}</p>;
 
     case "heading":
       if (block.level === 3) {
         return (
-          <h3 className="text-base font-semibold text-foreground mt-6 mb-2.5 pb-1.5 border-b border-border" data-testid="block-heading-3">
+          <h3 className="text-sm font-semibold text-foreground mt-5 mb-2 pb-1.5 border-b border-border" data-testid="block-heading-3">
             {block.text}
           </h3>
         );
       }
       return (
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-[hsl(28,31%,46%)] mt-4 mb-2" data-testid="block-heading-4">
+        <h4 className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(28,31%,46%)] mt-3.5 mb-1.5" data-testid="block-heading-4">
           {block.text}
         </h4>
       );
 
     case "steps":
       return (
-        <ol className="space-y-2.5 my-3" data-testid="block-steps">
+        <ol className="space-y-2 my-2.5" data-testid="block-steps">
           {block.items.map((item, i) => (
-            <li key={i} className="flex gap-3 items-start text-sm leading-relaxed">
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold flex items-center justify-center mt-0.5">
+            <li key={i} className="flex gap-2.5 items-start text-xs leading-relaxed">
+              <span className="flex-shrink-0 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold flex items-center justify-center mt-0.5">
                 {i + 1}
               </span>
               <span className="text-foreground/85">{item}</span>
@@ -95,7 +95,7 @@ function BlockRenderer({ block }: { block: Block }) {
       return (
         <ul className="space-y-1.5 my-3" data-testid="block-bullets">
           {block.items.map((item, i) => (
-            <li key={i} className="flex gap-2.5 items-start text-sm leading-relaxed pl-1">
+            <li key={i} className="flex gap-2.5 items-start text-xs leading-relaxed pl-1">
               <span className="text-[hsl(28,31%,46%)] text-xs mt-1.5 flex-shrink-0">&#9656;</span>
               <span className="text-foreground/85">{item}</span>
             </li>
@@ -115,7 +115,7 @@ function BlockRenderer({ block }: { block: Block }) {
         danger: <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />,
       };
       return (
-        <div className={`rounded-xl px-4 py-3.5 my-3 flex gap-3 items-start text-[13px] leading-relaxed border ${styles[block.variant]}`} data-testid="block-callout">
+        <div className={`rounded-xl px-3.5 py-3 my-2.5 flex gap-2.5 items-start text-xs leading-relaxed border ${styles[block.variant]}`} data-testid="block-callout">
           {icons[block.variant]}
           <span>{block.text}</span>
         </div>
@@ -129,7 +129,7 @@ function BlockRenderer({ block }: { block: Block }) {
             {block.label}
           </div>
           {block.items.map((item, i) => (
-            <p key={i} className="text-sm leading-relaxed opacity-85 mb-1.5 last:mb-0">{item}</p>
+            <p key={i} className="text-xs leading-relaxed opacity-85 mb-1.5 last:mb-0">{item}</p>
           ))}
         </div>
       );
@@ -140,7 +140,7 @@ function BlockRenderer({ block }: { block: Block }) {
           {block.label && (
             <div className="text-xs font-semibold text-foreground mb-1.5">{block.label}</div>
           )}
-          <div className="bg-card border border-border border-l-[3px] border-l-muted-foreground/40 rounded-r-xl px-5 py-4 text-[13px] leading-relaxed italic text-foreground/80">
+          <div className="bg-card border border-border border-l-[3px] border-l-muted-foreground/40 rounded-r-xl px-4 py-3.5 text-xs leading-relaxed italic text-foreground/80">
             {block.text}
           </div>
         </div>
@@ -160,9 +160,9 @@ function BlockRenderer({ block }: { block: Block }) {
                   {String(i + 1).padStart(2, "0")}
                 </span>
               )}
-              <span className="text-[13px] font-semibold text-foreground">{item.name}</span>
+              <span className="text-xs font-semibold text-foreground">{item.name}</span>
               {item.description && (
-                <span className={isVendor ? "text-[12px] text-muted-foreground ml-1" : "text-[11.5px] text-muted-foreground block mt-0.5"}>
+                <span className={isVendor ? "text-[11px] text-muted-foreground ml-1" : "text-[10.5px] text-muted-foreground block mt-0.5"}>
                   {isVendor ? `— ${item.description}` : item.description}
                 </span>
               )}
@@ -827,18 +827,18 @@ export default function PoliciesPage() {
           )}
         </div>
 
-        <div className="max-w-4xl mx-auto px-4 md:px-8 lg:px-12">
+        <div className="max-w-6xl mx-auto px-4 md:px-8 lg:px-12">
           <div className="py-8 md:py-12 border-b mb-8">
             <div className="text-[11px] font-semibold tracking-[1.5px] uppercase text-[hsl(28,31%,46%)] mb-3">
               Internal Reference
             </div>
             <h1
-              className="text-3xl md:text-[38px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground leading-tight mb-3"
+              className="text-2xl md:text-3xl font-serif text-[hsl(209,16%,22%)] dark:text-foreground leading-tight mb-3"
               data-testid="text-policy-title"
             >
               Policy & Procedures
             </h1>
-            <p className="text-base text-muted-foreground leading-relaxed max-w-xl">
+            <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
               Operational guidelines for managing reservations, guest communication,
               payments, vendor coordination, and property maintenance at Heaven's Cabins.
             </p>
@@ -948,12 +948,12 @@ export default function PoliciesPage() {
                             <Input
                               value={editTitle}
                               onChange={(e) => setEditTitle(e.target.value)}
-                              className="text-xl md:text-[22px] font-serif h-auto py-1 border-dashed"
+                              className="text-lg md:text-xl font-serif h-auto py-1 border-dashed"
                               data-testid={`input-section-title-${section.slug}`}
                             />
                           </div>
                         ) : (
-                          <h2 className="flex items-center gap-3 text-xl md:text-[26px] font-serif text-[hsl(209,16%,22%)] dark:text-foreground">
+                          <h2 className="flex items-center gap-3 text-lg md:text-xl font-serif text-[hsl(209,16%,22%)] dark:text-foreground">
                             <span className="w-1 h-6 bg-[hsl(28,31%,46%)] rounded-sm flex-shrink-0" />
                             {section.title}
                           </h2>

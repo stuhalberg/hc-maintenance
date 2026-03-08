@@ -830,7 +830,7 @@ export default function CommTemplatesPage() {
           )}
         </div>
 
-        <div className="max-w-4xl mx-auto px-4 md:px-8 lg:px-12">
+        <div className="max-w-6xl mx-auto px-4 md:px-8 lg:px-12">
           <div className="py-8 md:py-12 border-b mb-8">
             <div className="text-[11px] font-semibold tracking-[1.5px] uppercase text-[hsl(28,31%,46%)] mb-3">
               Internal Reference
