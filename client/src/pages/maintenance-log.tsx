@@ -211,7 +211,9 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
       setCompletedDate(new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
       if (authData?.email && people.length > 0) {
         const match = people.find((p) => authData.email.toLowerCase().startsWith(p.name.toLowerCase()));
-        if (match) setCompletedBy(match.name);
+        setCompletedBy(match ? match.name : "");
+      } else {
+        setCompletedBy("");
       }
     }
   }, [open, item, authData, people]);
