@@ -263,6 +263,7 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: people = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/people"] });
+  const { data: authData } = useQuery<{ email: string; role: string }>({ queryKey: ["/api/auth/me"] });
 
   const resetForm = () => {
     setCompletedDate(new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
@@ -277,8 +278,14 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
       setNotes(item.notes || "");
       setComment(item.comment || "");
       setCompletedDate(new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
+      if (authData?.email && people.length > 0) {
+        const match = people.find((p) => authData.email.toLowerCase().startsWith(p.name.toLowerCase()));
+        setCompletedBy(match ? match.name : "");
+      } else {
+        setCompletedBy("");
+      }
     }
-  }, [open, item]);
+  }, [open, item, authData, people]);
 
   const completeMutation = useMutation({
     mutationFn: async () => {
