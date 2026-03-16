@@ -27,13 +27,19 @@ export function BulkCompleteDialog({
   const [completedDate, setCompletedDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
   const [completedBy, setCompletedBy] = useState("");
   const { data: people = [] } = useQuery<ValidationItem[]>({ queryKey: ["/api/validation/people"] });
+  const { data: authData } = useQuery<{ email: string; role: string }>({ queryKey: ["/api/auth/me"] });
 
   useEffect(() => {
     if (open) {
       setCompletedDate(new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
-      setCompletedBy("");
+      if (authData?.email && people.length > 0) {
+        const match = people.find((p) => authData.email.toLowerCase().startsWith(p.name.toLowerCase()));
+        setCompletedBy(match ? match.name : "");
+      } else {
+        setCompletedBy("");
+      }
     }
-  }, [open]);
+  }, [open, authData, people]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

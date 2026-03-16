@@ -41,7 +41,7 @@ import { MobileFilterPanel } from "@/components/mobile-filter-panel";
 import { MobileCard } from "@/components/mobile-card";
 import { ExportDialog } from "@/components/export-dialog";
 import type { RecurringMaintenance, Cabin, ValidationItem, RecurringTask } from "@shared/schema";
-import { type RecurrencePattern, parseRecurrencePattern, getNextDueDate, describePattern, patternToJson, defaultPattern } from "@shared/recurrence";
+import { type RecurrencePattern, parseRecurrencePattern, getNextFutureDueDate, describePattern, patternToJson, defaultPattern } from "@shared/recurrence";
 
 type SortKey = "cabinId" | "cabinName" | "description" | "assignedTo" | "priority" | "status" | "startDate" | "lastDone" | "recurrDays" | "nextDue";
 type SortDir = "asc" | "desc";
@@ -127,9 +127,7 @@ function TruncatedCell({ text }: { text: string }) {
 const DAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const MONTH_NAMES_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function RecurrencePatternBuilder({ pattern, onChange }: { pattern: RecurrencePattern; onChange: (p: RecurrencePattern) => void }) {
-  const [monthlyMode, setMonthlyMode] = useState<"dayOfMonth" | "weekday">(pattern.weekOfMonth ? "weekday" : "dayOfMonth");
-
+function RecurrencePatternBuilder({ pattern, onChange, testIdPrefix }: { pattern: RecurrencePattern; onChange: (p: RecurrencePattern) => void; testIdPrefix?: string }) {
   const updateField = (fields: Partial<RecurrencePattern>) => {
     onChange({ ...pattern, ...fields });
   };
@@ -137,18 +135,7 @@ function RecurrencePatternBuilder({ pattern, onChange }: { pattern: RecurrencePa
   const handleTypeChange = (type: RecurrencePattern["type"]) => {
     const base: RecurrencePattern = { type, interval: pattern.interval || 1 };
     if (type === "weekly") base.dayOfWeek = pattern.dayOfWeek || "monday";
-    if (type === "monthly") base.dayOfMonth = pattern.dayOfMonth || 1;
-    if (type === "yearly") { base.monthOfYear = pattern.monthOfYear || 1; base.dayOfMonth = pattern.dayOfMonth || 1; }
     onChange(base);
-  };
-
-  const handleMonthlyModeChange = (mode: "dayOfMonth" | "weekday") => {
-    setMonthlyMode(mode);
-    if (mode === "dayOfMonth") {
-      onChange({ type: "monthly", interval: pattern.interval, dayOfMonth: pattern.dayOfMonth || 1 });
-    } else {
-      onChange({ type: "monthly", interval: pattern.interval, weekOfMonth: pattern.weekOfMonth || 1, dayOfWeek: pattern.dayOfWeek || "monday" });
-    }
   };
 
   const typeLabel = pattern.type === "daily" ? "day(s)" : pattern.type === "weekly" ? "week(s)" : pattern.type === "monthly" ? "month(s)" : "year(s)";
@@ -189,68 +176,8 @@ function RecurrencePatternBuilder({ pattern, onChange }: { pattern: RecurrencePa
         </div>
       )}
 
-      {pattern.type === "monthly" && (
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-1.5 cursor-pointer text-xs">
-              <input type="radio" checked={monthlyMode === "dayOfMonth"} onChange={() => handleMonthlyModeChange("dayOfMonth")} className="accent-primary" />
-              Day of month
-            </label>
-            <label className="flex items-center gap-1.5 cursor-pointer text-xs">
-              <input type="radio" checked={monthlyMode === "weekday"} onChange={() => handleMonthlyModeChange("weekday")} className="accent-primary" />
-              Specific weekday
-            </label>
-          </div>
-          {monthlyMode === "dayOfMonth" ? (
-            <div>
-              <Label className="text-xs">Day</Label>
-              <Input type="number" min={1} max={31} value={pattern.dayOfMonth || 1} onChange={(e) => updateField({ dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)) })} className="h-8 text-xs w-20" data-testid="input-recurrence-dayofmonth" />
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label className="text-xs">Which</Label>
-                <Select value={String(pattern.weekOfMonth || 1)} onValueChange={(v) => updateField({ weekOfMonth: parseInt(v) })}>
-                  <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-weekofmonth"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1">1st</SelectItem>
-                    <SelectItem value="2">2nd</SelectItem>
-                    <SelectItem value="3">3rd</SelectItem>
-                    <SelectItem value="4">4th</SelectItem>
-                    <SelectItem value="5">Last</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-xs">Weekday</Label>
-                <Select value={pattern.dayOfWeek || "monday"} onValueChange={(v) => updateField({ dayOfWeek: v })}>
-                  <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-weekday"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {DAY_NAMES.map((d) => <SelectItem key={d} value={d}>{d.charAt(0).toUpperCase() + d.slice(1)}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {pattern.type === "yearly" && (
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Label className="text-xs">Month</Label>
-            <Select value={String(pattern.monthOfYear || 1)} onValueChange={(v) => updateField({ monthOfYear: parseInt(v) })}>
-              <SelectTrigger className="h-8 text-xs" data-testid="select-recurrence-month"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {MONTH_NAMES_SHORT.map((m, i) => <SelectItem key={i + 1} value={String(i + 1)}>{m}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label className="text-xs">Day</Label>
-            <Input type="number" min={1} max={31} value={pattern.dayOfMonth || 1} onChange={(e) => updateField({ dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)) })} className="h-8 text-xs w-20" data-testid="input-recurrence-day" />
-          </div>
-        </div>
+      {(pattern.type === "monthly" || pattern.type === "yearly") && (
+        <p className="text-[11px] text-muted-foreground">The exact date is determined by the Starting Date on each recurring task.</p>
       )}
 
       <p className="text-xs text-muted-foreground italic" data-testid="text-recurrence-description">{describePattern(pattern)}</p>
@@ -263,11 +190,10 @@ function getItemPattern(item: RecurringMaintenance): RecurrencePattern | null {
 }
 
 function getItemNextDueDate(item: RecurringMaintenance): Date | null {
-  const anchor = item.startDate || item.lastDone;
-  if (!anchor) return null;
+  if (!item.startDate) return null;
   const pattern = getItemPattern(item);
   if (!pattern) return null;
-  return getNextDueDate(pattern, new Date(anchor));
+  return getNextFutureDueDate(pattern, new Date(item.startDate));
 }
 
 function getItemDescription(item: RecurringMaintenance): string {
@@ -472,7 +398,7 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
 
   const canSave = editItem
     ? cabinId && description.trim()
-    : selectedCabins.length > 0 && (selectedTaskIds.length > 0 || description.trim());
+    : selectedCabins.length > 0 && (selectedTaskIds.length > 0 || description.trim()) && startDate;
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -658,8 +584,9 @@ function AddRecurringDialog({ open, onClose, editItem, isAdmin }: { open: boolea
             </div>
           )}
           <div>
-            <Label>Starting Date</Label>
+            <Label>Starting Date {!editItem && <span className="text-red-500">*</span>}</Label>
             <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} data-testid="input-recurring-startdate" />
+            {!editItem && !startDate && <p className="text-[11px] text-red-500 mt-0.5">Required for new tasks</p>}
           </div>
           {isAdmin && editItem && (
             <div>

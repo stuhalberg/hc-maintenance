@@ -10,7 +10,7 @@ import multer from "multer";
 import * as XLSX from "xlsx";
 import bcrypt from "bcryptjs";
 import type { InsertBooking } from "@shared/schema";
-import { parseRecurrencePattern, getNextDueDate } from "@shared/recurrence";
+import { parseRecurrencePattern, getNextFutureDueDate } from "@shared/recurrence";
 import "express-session";
 import fs from "fs";
 import path from "path";
@@ -54,13 +54,14 @@ export async function runRecurringTaskCreation(): Promise<RecurringTaskResult> {
 
   for (const ri of activeItems) {
     let isDue = false;
-    const anchor = ri.startDate || ri.lastDone;
+    const anchor = ri.startDate;
     if (!anchor) {
-      isDue = true;
+      skippedNotDue.push(`${ri.cabinId}: ${ri.description} (no starting date)`);
+      continue;
     } else {
       const anchorDate = new Date(anchor);
       const pattern = parseRecurrencePattern(ri.recurrencePattern, ri.recurrDays);
-      const nextDue = pattern ? getNextDueDate(pattern, anchorDate) : new Date(anchorDate.getTime() + (ri.recurrDays || 365) * 86400000);
+      const nextDue = pattern ? getNextFutureDueDate(pattern, anchorDate) : new Date(anchorDate.getTime() + (ri.recurrDays || 365) * 86400000);
       const daysUntilDue = Math.ceil((nextDue.getTime() - today.getTime()) / 86400000);
       isDue = daysUntilDue <= 7;
     }
@@ -619,6 +620,9 @@ export async function registerRoutes(
     const parsed = insertRecurringMaintenanceSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ message: parsed.error.message });
+    }
+    if (!parsed.data.startDate) {
+      return res.status(400).json({ message: "Starting Date is required for new recurring tasks" });
     }
     const item = await storage.createRecurringMaintenance(parsed.data);
     audit(req.session?.userEmail || "unknown", `Added recurring maintenance: ${item.cabinName || parsed.data.cabinId} - ${parsed.data.description}`);

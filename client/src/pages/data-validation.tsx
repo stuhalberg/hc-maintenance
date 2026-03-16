@@ -411,28 +411,6 @@ const DAY_OPTIONS = [
   { value: "sunday", label: "Sunday" },
 ];
 
-const MONTH_OPTIONS = [
-  { value: "1", label: "January" },
-  { value: "2", label: "February" },
-  { value: "3", label: "March" },
-  { value: "4", label: "April" },
-  { value: "5", label: "May" },
-  { value: "6", label: "June" },
-  { value: "7", label: "July" },
-  { value: "8", label: "August" },
-  { value: "9", label: "September" },
-  { value: "10", label: "October" },
-  { value: "11", label: "November" },
-  { value: "12", label: "December" },
-];
-
-const WEEK_OPTIONS = [
-  { value: "1", label: "1st" },
-  { value: "2", label: "2nd" },
-  { value: "3", label: "3rd" },
-  { value: "4", label: "4th" },
-  { value: "5", label: "Last" },
-];
 
 function RecurrencePatternBuilder({
   pattern,
@@ -443,31 +421,12 @@ function RecurrencePatternBuilder({
   onChange: (p: RecurrencePattern) => void;
   testIdPrefix: string;
 }) {
-  const [monthlyMode, setMonthlyMode] = useState<"day" | "weekday">(
-    pattern.weekOfMonth && pattern.dayOfWeek ? "weekday" : "day"
-  );
-
   const handleTypeChange = (type: RecurrencePattern["type"]) => {
     const base: RecurrencePattern = { type, interval: pattern.interval || 1 };
     if (type === "weekly") {
       base.dayOfWeek = "monday";
-    } else if (type === "monthly") {
-      base.dayOfMonth = 1;
-    } else if (type === "yearly") {
-      base.monthOfYear = 1;
-      base.dayOfMonth = 1;
     }
     onChange(base);
-    if (type === "monthly") setMonthlyMode("day");
-  };
-
-  const handleMonthlyModeChange = (mode: "day" | "weekday") => {
-    setMonthlyMode(mode);
-    if (mode === "day") {
-      onChange({ type: "monthly", interval: pattern.interval, dayOfMonth: pattern.dayOfMonth || 1 });
-    } else {
-      onChange({ type: "monthly", interval: pattern.interval, weekOfMonth: 1, dayOfWeek: "monday" });
-    }
   };
 
   const intervalLabel = pattern.type === "daily" ? "days" : pattern.type === "weekly" ? "weeks" : pattern.type === "monthly" ? "months" : "years";
@@ -514,75 +473,8 @@ function RecurrencePatternBuilder({
         </div>
       )}
 
-      {pattern.type === "monthly" && (
-        <>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Label className="text-xs text-muted-foreground shrink-0">By</Label>
-            <Select value={monthlyMode} onValueChange={(v) => handleMonthlyModeChange(v as "day" | "weekday")}>
-              <SelectTrigger className="w-44" data-testid={`${testIdPrefix}-monthly-mode`}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="day">Day of month</SelectItem>
-                <SelectItem value="weekday">Weekday of month</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {monthlyMode === "day" ? (
-            <div className="flex items-center gap-2 flex-wrap">
-              <Label className="text-xs text-muted-foreground shrink-0">Day</Label>
-              <Input
-                type="number"
-                min={1}
-                max={31}
-                value={pattern.dayOfMonth || 1}
-                onChange={(e) => onChange({ ...pattern, dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)), weekOfMonth: undefined, dayOfWeek: undefined })}
-                className="w-20"
-                data-testid={`${testIdPrefix}-day-of-month`}
-              />
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 flex-wrap">
-              <Select value={String(pattern.weekOfMonth || 1)} onValueChange={(v) => onChange({ ...pattern, weekOfMonth: parseInt(v), dayOfMonth: undefined })}>
-                <SelectTrigger className="w-24" data-testid={`${testIdPrefix}-week-of-month`}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {WEEK_OPTIONS.map((w) => (
-                    <SelectItem key={w.value} value={w.value}>{w.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={pattern.dayOfWeek || "monday"} onValueChange={(v) => onChange({ ...pattern, dayOfWeek: v, dayOfMonth: undefined })}>
-                <SelectTrigger className="w-36" data-testid={`${testIdPrefix}-weekday`}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {DAY_OPTIONS.map((d) => (
-                    <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-        </>
-      )}
-
-      {pattern.type === "yearly" && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <Label className="text-xs text-muted-foreground shrink-0">On</Label>
-          <Select value={String(pattern.monthOfYear || 1)} onValueChange={(v) => onChange({ ...pattern, monthOfYear: parseInt(v) })}>
-            <SelectTrigger className="w-36" data-testid={`${testIdPrefix}-month`}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {MONTH_OPTIONS.map((m) => (
-                <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Input
-            type="number"
-            min={1}
-            max={31}
-            value={pattern.dayOfMonth || 1}
-            onChange={(e) => onChange({ ...pattern, dayOfMonth: Math.min(31, Math.max(1, parseInt(e.target.value) || 1)) })}
-            className="w-20"
-            data-testid={`${testIdPrefix}-day-of-month`}
-          />
-        </div>
+      {(pattern.type === "monthly" || pattern.type === "yearly") && (
+        <p className="text-[11px] text-muted-foreground">The exact date is determined by the Starting Date on each recurring task.</p>
       )}
 
       <div className="text-xs text-muted-foreground italic" data-testid={`${testIdPrefix}-description`}>

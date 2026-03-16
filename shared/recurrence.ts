@@ -8,8 +8,6 @@ export interface RecurrencePattern {
 }
 
 const DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const ORDINALS = ["", "1st", "2nd", "3rd", "4th", "Last"];
 
 function dayIndex(name: string): number {
   return DAY_NAMES.indexOf(name.toLowerCase());
@@ -25,19 +23,6 @@ function addMonths(date: Date, months: number): Date {
   return result;
 }
 
-function getNthWeekdayOfMonth(year: number, month: number, weekday: number, nth: number): Date {
-  if (nth === 5) {
-    const lastDay = new Date(year, month + 1, 0);
-    const diff = (lastDay.getDay() - weekday + 7) % 7;
-    lastDay.setDate(lastDay.getDate() - diff);
-    return lastDay;
-  }
-  const first = new Date(year, month, 1);
-  const firstWeekday = first.getDay();
-  let day = 1 + ((weekday - firstWeekday + 7) % 7);
-  day += (nth - 1) * 7;
-  return new Date(year, month, day);
-}
 
 function clampDayOfMonth(year: number, month: number, day: number): Date {
   const maxDay = new Date(year, month + 1, 0).getDate();
@@ -67,22 +52,7 @@ export function getNextDueDate(pattern: RecurrencePattern, lastDone: Date): Date
   }
 
   if (type === "monthly") {
-    if (pattern.weekOfMonth && pattern.dayOfWeek) {
-      const weekday = dayIndex(pattern.dayOfWeek);
-      let candidate: Date | null = null;
-      let monthsAhead = interval;
-      const baseMonth = lastDone.getMonth();
-      const baseYear = lastDone.getFullYear();
-      for (let i = 0; i < 48; i++) {
-        const targetDate = addMonths(new Date(baseYear, baseMonth, 1), monthsAhead);
-        candidate = getNthWeekdayOfMonth(targetDate.getFullYear(), targetDate.getMonth(), weekday, pattern.weekOfMonth);
-        if (candidate > lastDone) return candidate;
-        monthsAhead += interval;
-      }
-      return candidate || addMonths(lastDone, interval);
-    }
-
-    const dom = pattern.dayOfMonth || lastDone.getDate();
+    const dom = lastDone.getDate();
     let monthsAhead = interval;
     const baseMonth = lastDone.getMonth();
     const baseYear = lastDone.getFullYear();
@@ -96,8 +66,8 @@ export function getNextDueDate(pattern: RecurrencePattern, lastDone: Date): Date
   }
 
   if (type === "yearly") {
-    const month = (pattern.monthOfYear || 1) - 1;
-    const dom = pattern.dayOfMonth || 1;
+    const month = lastDone.getMonth();
+    const dom = lastDone.getDate();
     let year = lastDone.getFullYear();
     for (let i = 0; i < 100; i++) {
       year += interval;
@@ -110,6 +80,26 @@ export function getNextDueDate(pattern: RecurrencePattern, lastDone: Date): Date
   const fallback = new Date(lastDone);
   fallback.setDate(fallback.getDate() + 365);
   return fallback;
+}
+
+export function getNextFutureDueDate(pattern: RecurrencePattern, startDate: Date): Date {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const startNorm = new Date(startDate);
+  startNorm.setHours(0, 0, 0, 0);
+  if (startNorm >= today) return startNorm;
+
+  let current = new Date(startNorm);
+  for (let i = 0; i < 2000; i++) {
+    const next = getNextDueDate(pattern, current);
+    const nextNorm = new Date(next);
+    nextNorm.setHours(0, 0, 0, 0);
+    if (nextNorm >= today) return nextNorm;
+    if (nextNorm <= current) break;
+    current = nextNorm;
+  }
+  return getNextDueDate(pattern, current);
 }
 
 export function describePattern(pattern: RecurrencePattern): string {
@@ -128,26 +118,15 @@ export function describePattern(pattern: RecurrencePattern): string {
   }
 
   if (type === "monthly") {
-    if (pattern.weekOfMonth && pattern.dayOfWeek) {
-      const ordinal = ORDINALS[pattern.weekOfMonth] || `${pattern.weekOfMonth}th`;
-      const dayName = capitalize(pattern.dayOfWeek);
-      if (interval === 1) return `${ordinal} ${dayName} of every month`;
-      if (interval === 2) return `${ordinal} ${dayName} every other month`;
-      return `${ordinal} ${dayName} every ${interval} months`;
-    }
-    const dom = pattern.dayOfMonth || 1;
-    const daySuffix = dom === 1 ? "1st" : dom === 2 ? "2nd" : dom === 3 ? "3rd" : dom === 21 ? "21st" : dom === 22 ? "22nd" : dom === 23 ? "23rd" : dom === 31 ? "31st" : `${dom}th`;
-    if (interval === 1) return `${daySuffix} of every month`;
-    if (interval === 2) return `${daySuffix} every other month`;
-    return `${daySuffix} every ${interval} months`;
+    if (interval === 1) return "Every month";
+    if (interval === 2) return "Every other month";
+    return `Every ${interval} months`;
   }
 
   if (type === "yearly") {
-    const monthName = MONTH_NAMES[(pattern.monthOfYear || 1) - 1];
-    const dom = pattern.dayOfMonth || 1;
-    if (interval === 1) return `Every year on ${monthName} ${dom}`;
-    if (interval === 2) return `Every other year on ${monthName} ${dom}`;
-    return `Every ${interval} years on ${monthName} ${dom}`;
+    if (interval === 1) return "Every year";
+    if (interval === 2) return "Every other year";
+    return `Every ${interval} years`;
   }
 
   return `Every ${interval} days`;
@@ -198,5 +177,5 @@ export function patternToJson(pattern: RecurrencePattern): string {
 }
 
 export function defaultPattern(): RecurrencePattern {
-  return { type: "monthly", interval: 1, dayOfMonth: 1 };
+  return { type: "monthly", interval: 1 };
 }
