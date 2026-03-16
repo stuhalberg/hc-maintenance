@@ -721,15 +721,9 @@ function RecurringTasksTable() {
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="max-w-md">
-          <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-            <DialogHeader className="p-0"><DialogTitle>Add Recurring Task</DialogTitle></DialogHeader>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
-              <Button onClick={() => addValues.name.trim() && createMutation.mutate(addValues)} disabled={createMutation.isPending || !addValues.name.trim()} data-testid="button-confirm-add-recurring-task">
-                {createMutation.isPending ? "Adding..." : "Add"}
-              </Button>
-            </div>
-          </div>
+          <DialogHeader>
+            <DialogTitle>Add Recurring Task</DialogTitle>
+          </DialogHeader>
           <div className="space-y-3">
             <div>
               <Label>Task Name</Label>
@@ -747,6 +741,12 @@ function RecurringTasksTable() {
                 testIdPrefix="add-recurring-task-pattern"
               />
             </div>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+            <Button onClick={() => addValues.name.trim() && createMutation.mutate(addValues)} disabled={createMutation.isPending || !addValues.name.trim()} data-testid="button-confirm-add-recurring-task">
+              {createMutation.isPending ? "Adding..." : "Add"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
