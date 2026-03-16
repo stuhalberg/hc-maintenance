@@ -50,3 +50,7 @@ integrations = ["agentmail:1.0.0"]
 [userenv]
 
 [userenv.production]
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 20000
