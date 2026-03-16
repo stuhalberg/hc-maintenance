@@ -509,9 +509,12 @@ function SchedulePopover({ item, onSaved }: { item: RecurringTask; onSaved: () =
         recurrDays: pattern.type === "daily" ? pattern.interval : null,
       });
     },
-    onSuccess: () => {
+    onSuccess: async (res: Response) => {
       queryClient.invalidateQueries({ queryKey: ["/api/validation/recurring-tasks"] });
-      toast({ title: "Schedule updated" });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-maintenance"] });
+      const data = await res.json().catch(() => ({}));
+      const linked = data?.linkedUpdated || 0;
+      toast({ title: linked > 0 ? `Schedule updated (${linked} linked schedule${linked !== 1 ? 's' : ''} also updated)` : "Schedule updated" });
       setOpen(false);
       onSaved();
     },
@@ -584,7 +587,14 @@ function RecurringTasksTable() {
         recurrencePattern: patternToJson(values.pattern),
         recurrDays: values.pattern.type === "daily" ? values.pattern.interval : null,
       }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/validation/recurring-tasks"] }); setEditId(null); toast({ title: "Recurring task updated" }); },
+    onSuccess: async (res: Response) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/validation/recurring-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-maintenance"] });
+      const data = await res.json().catch(() => ({}));
+      const linked = data?.linkedUpdated || 0;
+      setEditId(null);
+      toast({ title: linked > 0 ? `Recurring task updated (${linked} linked schedule${linked !== 1 ? 's' : ''} also updated)` : "Recurring task updated" });
+    },
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 

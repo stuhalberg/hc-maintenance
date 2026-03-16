@@ -49,6 +49,8 @@ export interface IStorage {
   updateRecurringTask(id: number, task: Partial<InsertRecurringTask>): Promise<RecurringTask | undefined>;
   deleteRecurringTask(id: number): Promise<void>;
 
+  updateRecurringTaskAndPropagate(id: number, task: Partial<InsertRecurringTask>): Promise<{ updated: RecurringTask; linkedUpdated: number } | undefined>;
+
   getRecurringMaintenance(): Promise<RecurringMaintenance[]>;
   getRecurringMaintenanceItem(id: number): Promise<RecurringMaintenance | undefined>;
   createRecurringMaintenance(item: InsertRecurringMaintenance): Promise<RecurringMaintenance>;
@@ -235,6 +237,26 @@ export class DatabaseStorage implements IStorage {
 
   async deleteRecurringTask(id: number): Promise<void> {
     await db.delete(validationRecurringTasks).where(eq(validationRecurringTasks.id, id));
+  }
+
+  async updateRecurringTaskAndPropagate(id: number, task: Partial<InsertRecurringTask>): Promise<{ updated: RecurringTask; linkedUpdated: number } | undefined> {
+    return await db.transaction(async (tx) => {
+      const [updated] = await tx.update(validationRecurringTasks).set(task).where(eq(validationRecurringTasks.id, id)).returning();
+      if (!updated) return undefined;
+      const setData = { recurrencePattern: updated.recurrencePattern ?? null, recurrDays: updated.recurrDays ?? null };
+      const byId = await tx.update(recurringMaintenance)
+        .set(setData)
+        .where(eq(recurringMaintenance.recurringTaskId, id))
+        .returning();
+      const byName = await tx.update(recurringMaintenance)
+        .set(setData)
+        .where(and(
+          sql`${recurringMaintenance.recurringTaskId} IS NULL`,
+          eq(recurringMaintenance.description, updated.name)
+        ))
+        .returning();
+      return { updated, linkedUpdated: byId.length + byName.length };
+    });
   }
 
   // === RECURRING MAINTENANCE ===

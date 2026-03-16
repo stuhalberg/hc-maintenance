@@ -752,10 +752,20 @@ export async function registerRoutes(
 
   app.patch("/api/validation/recurring-tasks/:id", async (req, res) => {
     const id = parseInt(req.params.id);
-    const updated = await storage.updateRecurringTask(id, req.body);
-    if (!updated) return res.status(404).json({ message: "Not found" });
-    audit(req.session?.userEmail || "unknown", `Edited recurring task template: ${updated.name}`);
-    res.json(updated);
+    const shouldPropagate = req.body.recurrencePattern !== undefined || req.body.recurrDays !== undefined;
+
+    if (shouldPropagate) {
+      const result = await storage.updateRecurringTaskAndPropagate(id, req.body);
+      if (!result) return res.status(404).json({ message: "Not found" });
+      const { updated, linkedUpdated } = result;
+      audit(req.session?.userEmail || "unknown", `Edited recurring task template: ${updated.name}${linkedUpdated > 0 ? ` (updated ${linkedUpdated} linked schedule${linkedUpdated !== 1 ? 's' : ''})` : ''}`);
+      res.json({ ...updated, linkedUpdated });
+    } else {
+      const updated = await storage.updateRecurringTask(id, req.body);
+      if (!updated) return res.status(404).json({ message: "Not found" });
+      audit(req.session?.userEmail || "unknown", `Edited recurring task template: ${updated.name}`);
+      res.json({ ...updated, linkedUpdated: 0 });
+    }
   });
 
   app.delete("/api/validation/recurring-tasks/:id", async (req, res) => {
