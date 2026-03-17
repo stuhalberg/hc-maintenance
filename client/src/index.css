@@ -250,9 +250,4 @@
     justify-content: center;
   }
 
-  input[type="date"] {
-    min-width: 0 !important;
-    max-width: 100% !important;
-    overflow: hidden;
-  }
 }
