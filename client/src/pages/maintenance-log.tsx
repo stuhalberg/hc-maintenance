@@ -300,12 +300,15 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
               All order items must be completed before marking this task complete. Edit the task to check off remaining items.
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="overflow-hidden">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0">
               <Label>Completed Date</Label>
-              <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} className="max-w-full" data-testid="input-completed-date" />
+              <div className="relative">
+                <input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" data-testid="input-completed-date" />
+                <div className="flex h-9 w-full items-center rounded-md border border-input bg-background px-3 text-sm">{completedDate ? new Date(completedDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Select..."}</div>
+              </div>
             </div>
-            <div>
+            <div className="min-w-0">
               <Label>Completed By</Label>
               <Select value={completedBy} onValueChange={setCompletedBy}>
                 <SelectTrigger data-testid="select-completed-by"><SelectValue placeholder="Select..." /></SelectTrigger>
