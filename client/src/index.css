@@ -250,4 +250,10 @@
     justify-content: center;
   }
 
+  input[type="date"],
+  input[type="datetime-local"] {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
 }

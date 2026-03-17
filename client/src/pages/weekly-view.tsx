@@ -339,7 +339,7 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
   return (
     <div className="fixed inset-0 z-50">
       <div className="fixed inset-0 bg-black/80" onClick={() => onOpenChange(false)} />
-      <div className="fixed left-[50%] top-[50%] z-50 w-full max-w-lg translate-x-[-50%] translate-y-[-50%] border bg-background p-6 shadow-lg sm:rounded-lg max-h-[90vh] overflow-y-auto">
+      <div className="fixed inset-0 z-50 border bg-background p-4 shadow-lg overflow-y-auto overflow-x-hidden md:inset-auto md:left-[50%] md:top-[50%] md:w-full md:max-w-lg md:translate-x-[-50%] md:translate-y-[-50%] md:p-6 md:rounded-lg md:max-h-[90vh]">
         <div className="space-y-4">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-lg font-semibold leading-none tracking-tight">Mark Complete</h2>
@@ -361,9 +361,9 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div className="overflow-hidden">
               <Label>Completed Date</Label>
-              <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} data-testid="input-completed-date" />
+              <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} className="max-w-full" data-testid="input-completed-date" />
             </div>
             <div>
               <Label>Completed By</Label>
