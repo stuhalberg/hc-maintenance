@@ -360,7 +360,7 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
               All order items must be completed before marking this task complete. Edit the task to check off remaining items.
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label>Completed Date</Label>
               <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} data-testid="input-completed-date" />
