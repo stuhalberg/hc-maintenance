@@ -360,12 +360,12 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
               All order items must be completed before marking this task complete. Edit the task to check off remaining items.
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="flex gap-3">
+            <div className="w-[140px] shrink-0 sm:w-auto sm:flex-1">
               <Label className="text-xs sm:text-sm">Completed Date</Label>
-              <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} className="h-8 text-xs sm:h-10 sm:text-sm" data-testid="input-completed-date" />
+              <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} className="h-8 text-xs px-2 sm:h-10 sm:text-sm sm:px-3" data-testid="input-completed-date" />
             </div>
-            <div>
+            <div className="flex-1 min-w-0">
               <Label className="text-xs sm:text-sm">Completed By</Label>
               <Select value={completedBy} onValueChange={setCompletedBy}>
                 <SelectTrigger className="h-8 text-xs sm:h-10 sm:text-sm" data-testid="select-completed-by"><SelectValue placeholder="Select..." /></SelectTrigger>
