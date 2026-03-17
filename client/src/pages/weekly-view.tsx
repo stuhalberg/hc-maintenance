@@ -360,15 +360,15 @@ function MarkCompleteDialog({ item, open, onOpenChange }: { item: MaintenanceLog
               All order items must be completed before marking this task complete. Edit the task to check off remaining items.
             </div>
           )}
-          <div className="flex gap-3">
-            <div className="w-[140px] shrink-0 sm:w-auto sm:flex-1">
-              <Label className="text-xs sm:text-sm">Completed Date</Label>
-              <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} className="h-8 text-xs px-2 sm:h-10 sm:text-sm sm:px-3" data-testid="input-completed-date" />
+          <div className="grid grid-cols-2 gap-3 overflow-hidden">
+            <div className="min-w-0 overflow-hidden">
+              <Label className="text-xs sm:text-sm">Date</Label>
+              <Input type="date" value={completedDate} onChange={(e) => setCompletedDate(e.target.value)} className="h-8 text-[11px] px-1 sm:h-10 sm:text-sm sm:px-3 min-w-0 w-full box-border" style={{ maxWidth: '100%' }} data-testid="input-completed-date" />
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-0 overflow-hidden">
               <Label className="text-xs sm:text-sm">Completed By</Label>
               <Select value={completedBy} onValueChange={setCompletedBy}>
-                <SelectTrigger className="h-8 text-xs sm:h-10 sm:text-sm" data-testid="select-completed-by"><SelectValue placeholder="Select..." /></SelectTrigger>
+                <SelectTrigger className="h-8 text-xs sm:h-10 sm:text-sm min-w-0" data-testid="select-completed-by"><SelectValue placeholder="Select..." /></SelectTrigger>
                 <SelectContent>
                   {people.map((p) => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
                 </SelectContent>
