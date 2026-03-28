@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "79dsZwU64eynzsIin0OFo"
+uri = "file://attached_assets/HC-Maintenance-clean.zip"
+type = "unspecified"
+title = "HC-Maintenance (Clean Export - 461 KB)"
