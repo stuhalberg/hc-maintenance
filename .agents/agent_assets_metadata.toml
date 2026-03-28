@@ -6,3 +6,9 @@ id = "79dsZwU64eynzsIin0OFo"
 uri = "file://attached_assets/HC-Maintenance-clean.zip"
 type = "unspecified"
 title = "HC-Maintenance (Clean Export - 329 KB, no wrapper folder)"
+
+[[outputs]]
+id = "VrIEKxuo4y0MPL1GQ_g6x"
+uri = "file://attached_assets/HC-Maintenance-Production-Data.xlsx"
+type = "table"
+title = "HC Maintenance - Production Database Export (all tables)"
