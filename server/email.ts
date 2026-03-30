@@ -4,6 +4,10 @@ import { AgentMailClient } from 'agentmail';
 let connectionSettings: any;
 
 async function getCredentials() {
+  if (process.env.AGENTMAIL_API_KEY) {
+    return { apiKey: process.env.AGENTMAIL_API_KEY };
+  }
+
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? 'repl ' + process.env.REPL_IDENTITY
