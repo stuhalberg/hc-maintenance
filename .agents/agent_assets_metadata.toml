@@ -12,3 +12,9 @@ id = "VrIEKxuo4y0MPL1GQ_g6x"
 uri = "file://attached_assets/HC-Maintenance-Production-Data.xlsx"
 type = "table"
 title = "HC Maintenance - Production Database Export (all tables)"
+
+[[outputs]]
+id = "C4HeQg9lWp7rsfP5HpPGb"
+uri = "file://attached_assets/HC-Maintenance-Production-Export.xlsx"
+type = "table"
+title = "HC Maintenance - Production Database Export"
